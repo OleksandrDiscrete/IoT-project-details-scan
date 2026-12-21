@@ -1,0 +1,28 @@
+﻿services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: proofbase_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: proofbase_user
+      POSTGRES_PASSWORD: proofbase_password
+      POSTGRES_DB: proofbase
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  s3:
+    image: chrislusf/seaweedfs:latest
+    container_name: proofbase_s3
+    restart: unless-stopped
+    command: "server -s3 -s3.port=9000 -filer -filer.port=8888 -dir=/data"
+    ports:
+      - "9000:9000"
+      - "8888:8888"
+    volumes:
+      - s3_data:/data
+
+volumes:
+  postgres_data:
+  s3_data:

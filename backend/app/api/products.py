@@ -1,0 +1,48 @@
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.database import get_db
+from app.models.product import Product
+from app.schemas.product import ProductCreate, ProductResponse
+
+router = APIRouter(prefix="/products", tags=["Products"])
+
+
+@router.post("/", response_model=ProductResponse, status_code=status.HTTP_201_CREATED)
+async def create_product(payload: ProductCreate, db: AsyncSession = Depends(get_db)):
+    existing = await db.execute(
+        select(Product).where(
+            (Product.serial_number == payload.serial_number)
+            | (Product.qr_code == payload.qr_code)
+        )
+    )
+    if existing.scalar_one_or_none():
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Виріб із таким серійним номером або QR-кодом уже існує",
+        )
+
+    product = Product(**payload.model_dump())
+    db.add(product)
+    await db.commit()
+    await db.refresh(product)
+    return product
+
+
+@router.get("/", response_model=list[ProductResponse])
+async def list_products(db: AsyncSession = Depends(get_db)):
+    result = await db.execute(select(Product).order_by(Product.id))
+    return result.scalars().all()
+
+
+@router.get("/by-qr/{qr_code}", response_model=ProductResponse)
+async def get_product_by_qr(qr_code: str, db: AsyncSession = Depends(get_db)):
+    result = await db.execute(select(Product).where(Product.qr_code == qr_code))
+    product = result.scalar_one_or_none()
+    if not product:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Виріб за вказаним QR-кодом не знайдено",
+        )
+    return product
