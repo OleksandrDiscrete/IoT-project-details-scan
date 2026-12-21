@@ -52,6 +52,17 @@ def _to_llm_response(log: LLMReviewLog) -> LLMReviewResponse:
     )
 
 
+# --- ЗМІНА 1: допоміжна функція форматування меж (на випадок None з одного боку) ---
+def _format_range(low: float | None, high: float | None, unit: str) -> str:
+    if low is not None and high is not None:
+        return f"{low}..{high} {unit}"
+    if low is not None:
+        return f">= {low} {unit}"
+    if high is not None:
+        return f"<= {high} {unit}"
+    return f"без обмежень ({unit})"
+
+
 @dossiers_router.post(
     "/", response_model=DossierResponse, status_code=status.HTTP_201_CREATED
 )
@@ -348,12 +359,31 @@ async def create_llm_review(
     coverage = await get_protocol_coverage(protocol.id, db)
 
     measurements_res = await db.execute(
-        select(Measurement).where(Measurement.protocol_id == protocol.id)
+        select(Measurement)
+        .where(Measurement.protocol_id == protocol.id)
+        .order_by(Measurement.id)
     )
     measurements = measurements_res.scalars().all()
 
     out_of_limits = sum(1 for m in measurements if not m.is_within_limits)
     signed_count = sum(1 for m in measurements if m.is_signed)
+
+    # --- ЗМІНА 2: точний розрахунок порушень по кожному параметру в Python ---
+    temp_range = _format_range(protocol.min_temp_c, protocol.max_temp_c, "°C")
+    current_range = _format_range(protocol.min_current_a, protocol.max_current_a, "A")
+
+    temp_violations = [
+        f"#{m.id}: {m.temperature_c} °C (допустимо {temp_range})"
+        for m in measurements
+        if (protocol.min_temp_c is not None and m.temperature_c < protocol.min_temp_c)
+        or (protocol.max_temp_c is not None and m.temperature_c > protocol.max_temp_c)
+    ]
+    current_violations = [
+        f"#{m.id}: {m.current_a} A (допустимо {current_range})"
+        for m in measurements
+        if (protocol.min_current_a is not None and m.current_a < protocol.min_current_a)
+        or (protocol.max_current_a is not None and m.current_a > protocol.max_current_a)
+    ]
 
     context = {
         "product": {"name": product.name, "serial_number": product.serial_number},
@@ -362,6 +392,8 @@ async def create_llm_review(
             "id": protocol.id,
             "title": protocol.title,
             "status": protocol.status,
+            # --- ЗМІНА 3: передаємо фактичні умови випробувань ---
+            "conditions": protocol.conditions,
             "limits": {
                 "min_temp_c": protocol.min_temp_c,
                 "max_temp_c": protocol.max_temp_c,
@@ -393,6 +425,11 @@ async def create_llm_review(
             "out_of_limits": out_of_limits,
             "max_temp_c": max((m.temperature_c for m in measurements), default=None),
             "max_current_a": max((m.current_a for m in measurements), default=None),
+            # --- ЗМІНА 4: явні прапорці та переліки порушень для LLM ---
+            "temp_out_of_limits": bool(temp_violations),
+            "current_out_of_limits": bool(current_violations),
+            "temp_violations": temp_violations,
+            "current_violations": current_violations,
         },
     }
 

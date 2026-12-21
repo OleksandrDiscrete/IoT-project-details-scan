@@ -12,6 +12,7 @@ from app.api.protocols import router as protocols_router
 from app.api.evidences import router as evidences_router
 from app.api.documents import approvals_router, documents_router
 from app.api.audit import dossiers_router, llm_router
+from app.api.auth import router as auth_router
 
 app = FastAPI(
     title="ProofBase API",
@@ -28,6 +29,7 @@ app.include_router(documents_router, prefix="/api/v1")
 app.include_router(approvals_router, prefix="/api/v1")
 app.include_router(dossiers_router, prefix="/api/v1")
 app.include_router(llm_router, prefix="/api/v1")
+app.include_router(auth_router, prefix="/api/v1")
 
 @app.get("/health", tags=["System"])
 async def health_check(db: AsyncSession = Depends(get_db)):
