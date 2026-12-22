@@ -29,7 +29,6 @@ class DocumentVersionResponse(BaseModel):
 class ApprovalCreate(BaseModel):
     document_version_id: int | None = Field(default=None, examples=[None])
     evidence_id: int | None = Field(default=None, examples=[1])
-    reviewer_id: int = Field(..., examples=[2])
     decision: ApprovalDecision
     comment: str | None = Field(
         default=None, examples=["Фото відповідає вимозі REQ-01"]

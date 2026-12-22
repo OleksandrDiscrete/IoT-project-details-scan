@@ -18,13 +18,31 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
+from app.core.deps import get_current_user, require_roles
 from app.models.product import Product, Requirement
-from app.models.protocol import Evidence, TestProtocol
-from app.models.user import User
+from app.models.protocol import Evidence, ProtocolStatus, TestProtocol
+from app.models.user import User, UserRole
 from app.schemas.evidence import EvidenceResponse
 from app.services.storage import storage_service
 
 router = APIRouter(prefix="/evidences", tags=["Evidences"])
+
+MAX_UPLOAD_SIZE_BYTES = 50 * 1024 * 1024  # 50 МБ
+LOCKED_PROTOCOL_STATUSES = {ProtocolStatus.APPROVED, ProtocolStatus.ARCHIVED}
+
+
+async def _read_file_with_limit(file: UploadFile, max_bytes: int) -> bytes:
+    chunks: list[bytes] = []
+    total = 0
+    while chunk := await file.read(1024 * 1024):
+        total += len(chunk)
+        if total > max_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail=f"Файл перевищує дозволений ліміт ({max_bytes // (1024 * 1024)} МБ)",
+            )
+        chunks.append(chunk)
+    return b"".join(chunks)
 
 
 @router.post("/", response_model=EvidenceResponse, status_code=status.HTTP_201_CREATED)
@@ -34,12 +52,14 @@ async def upload_evidence(
     product_id: int = Form(...),
     protocol_id: int = Form(...),
     requirement_id: int = Form(...),
-    uploaded_by_id: int = Form(...),
     replaces_evidence_id: int | None = Form(default=None),
     file: UploadFile = File(...),
+    current_user: User = Depends(
+        require_roles(UserRole.ENGINEER, UserRole.MANAGER, UserRole.ADMIN)
+    ),
     db: AsyncSession = Depends(get_db),
 ):
-    # BR-4: швидка перевірка ідемпотентності до читання файлу та звернення до S3
+    # BR-4: перевірка ідемпотентності за client_uuid
     existing_result = await db.execute(
         select(Evidence).where(Evidence.client_uuid == client_uuid)
     )
@@ -48,7 +68,6 @@ async def upload_evidence(
         response.status_code = status.HTTP_200_OK
         return existing
 
-    # BR-1: перевіряємо існування та узгодженість пов'язаних сутностей
     product = await db.get(Product, product_id)
     if not product:
         raise HTTPException(
@@ -67,6 +86,11 @@ async def upload_evidence(
             status_code=status.HTTP_409_CONFLICT,
             detail="Протокол належить іншому виробу (BR-1)",
         )
+    if ProtocolStatus(protocol.status) in LOCKED_PROTOCOL_STATUSES:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Завантажувати докази в протокол зі статусом '{protocol.status}' заборонено",
+        )
 
     requirement = await db.get(Requirement, requirement_id)
     if not requirement:
@@ -80,13 +104,6 @@ async def upload_evidence(
             detail="Вимога не входить до контрольного переліку цього протоколу (BR-1)",
         )
 
-    if not await db.get(User, uploaded_by_id):
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Користувача із вказаним uploaded_by_id не знайдено",
-        )
-
-    # BR-2: перевірка попереднього доказу, якщо це завантаження виправлення
     if replaces_evidence_id is not None:
         old_evidence = await db.get(Evidence, replaces_evidence_id)
         if not old_evidence:
@@ -104,7 +121,7 @@ async def upload_evidence(
                 detail="Заміна має стосуватися того самого виробу, протоколу та вимоги (BR-2)",
             )
 
-    file_bytes = await file.read()
+    file_bytes = await _read_file_with_limit(file, MAX_UPLOAD_SIZE_BYTES)
     if not file_bytes:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -138,14 +155,13 @@ async def upload_evidence(
         file_size=len(file_bytes),
         s3_key=s3_key,
         sha256_hash=sha256_hash,
-        uploaded_by_id=uploaded_by_id,
+        uploaded_by_id=current_user.id,
     )
     db.add(evidence)
     try:
         await db.commit()
     except IntegrityError:
         await db.rollback()
-        # На випадок паралельного запиту з тим самим client_uuid
         retry_result = await db.execute(
             select(Evidence).where(Evidence.client_uuid == client_uuid)
         )
@@ -163,6 +179,7 @@ async def upload_evidence(
 async def list_evidences(
     protocol_id: int | None = None,
     requirement_id: int | None = None,
+    _: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     query = select(Evidence).order_by(Evidence.id)
@@ -175,7 +192,11 @@ async def list_evidences(
 
 
 @router.get("/{evidence_id}", response_model=EvidenceResponse)
-async def get_evidence(evidence_id: int, db: AsyncSession = Depends(get_db)):
+async def get_evidence(
+    evidence_id: int,
+    _: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
     evidence = await db.get(Evidence, evidence_id)
     if not evidence:
         raise HTTPException(
@@ -186,7 +207,11 @@ async def get_evidence(evidence_id: int, db: AsyncSession = Depends(get_db)):
 
 
 @router.get("/{evidence_id}/download")
-async def download_evidence(evidence_id: int, db: AsyncSession = Depends(get_db)):
+async def download_evidence(
+    evidence_id: int,
+    _: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
     evidence = await db.get(Evidence, evidence_id)
     if not evidence:
         raise HTTPException(

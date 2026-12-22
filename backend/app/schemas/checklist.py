@@ -22,7 +22,6 @@ class RequirementResponse(BaseModel):
 class ChecklistCreate(BaseModel):
     title: str = Field(..., max_length=255, examples=["Навчальний аудит блоку живлення"])
     description: str | None = Field(default=None)
-    created_by_id: int = Field(..., examples=[1])
     requirements: list[RequirementCreate] = Field(default_factory=list)
 
 

@@ -12,8 +12,9 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.documents import get_protocol_coverage
+from app.api.documents import compute_protocol_coverage
 from app.core.database import get_db
+from app.core.deps import get_current_user
 from app.models.document import Approval, DocumentVersion, Dossier, LLMReviewLog
 from app.models.product import Checklist, Product
 from app.models.protocol import Evidence, Measurement, TestProtocol
@@ -52,7 +53,6 @@ def _to_llm_response(log: LLMReviewLog) -> LLMReviewResponse:
     )
 
 
-# --- ЗМІНА 1: допоміжна функція форматування меж (на випадок None з одного боку) ---
 def _format_range(low: float | None, high: float | None, unit: str) -> str:
     if low is not None and high is not None:
         return f"{low}..{high} {unit}"
@@ -67,7 +67,9 @@ def _format_range(low: float | None, high: float | None, unit: str) -> str:
     "/", response_model=DossierResponse, status_code=status.HTTP_201_CREATED
 )
 async def generate_dossier(
-    payload: DossierCreate, db: AsyncSession = Depends(get_db)
+    payload: DossierCreate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
 ):
     protocol = await db.get(TestProtocol, payload.protocol_id)
     if not protocol:
@@ -75,15 +77,10 @@ async def generate_dossier(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Протокол із вказаним protocol_id не знайдено",
         )
-    if not await db.get(User, payload.generated_by_id):
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Користувача із вказаним generated_by_id не знайдено",
-        )
 
     product = await db.get(Product, protocol.product_id)
     checklist = await db.get(Checklist, protocol.checklist_id)
-    coverage = await get_protocol_coverage(protocol.id, db)
+    coverage = await compute_protocol_coverage(protocol.id, db)
 
     measurements_res = await db.execute(
         select(Measurement)
@@ -128,7 +125,7 @@ async def generate_dossier(
     generated_at = datetime.now(timezone.utc)
     manifest = {
         "generated_at": generated_at.isoformat(),
-        "generated_by_id": payload.generated_by_id,
+        "generated_by_id": current_user.id,
         "product": {
             "id": product.id,
             "serial_number": product.serial_number,
@@ -275,7 +272,7 @@ async def generate_dossier(
     dossier = Dossier(
         product_id=product.id,
         checklist_id=checklist.id,
-        generated_by_id=payload.generated_by_id,
+        generated_by_id=current_user.id,
         coverage_percent=coverage.coverage_percent,
         s3_key=s3_key,
         sha256_hash=sha256_hash,
@@ -290,6 +287,7 @@ async def generate_dossier(
 async def list_dossiers(
     product_id: int | None = None,
     checklist_id: int | None = None,
+    _: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     query = select(Dossier).order_by(Dossier.id)
@@ -302,7 +300,11 @@ async def list_dossiers(
 
 
 @dossiers_router.get("/{dossier_id}/download")
-async def download_dossier(dossier_id: int, db: AsyncSession = Depends(get_db)):
+async def download_dossier(
+    dossier_id: int,
+    _: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
     dossier = await db.get(Dossier, dossier_id)
     if not dossier:
         raise HTTPException(
@@ -340,7 +342,9 @@ async def download_dossier(dossier_id: int, db: AsyncSession = Depends(get_db)):
     "/", response_model=LLMReviewResponse, status_code=status.HTTP_201_CREATED
 )
 async def create_llm_review(
-    payload: LLMReviewRequest, db: AsyncSession = Depends(get_db)
+    payload: LLMReviewRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
 ):
     protocol = await db.get(TestProtocol, payload.protocol_id)
     if not protocol:
@@ -348,15 +352,10 @@ async def create_llm_review(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Протокол із вказаним protocol_id не знайдено",
         )
-    if not await db.get(User, payload.requested_by_id):
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Користувача із вказаним requested_by_id не знайдено",
-        )
 
     product = await db.get(Product, protocol.product_id)
     checklist = await db.get(Checklist, protocol.checklist_id)
-    coverage = await get_protocol_coverage(protocol.id, db)
+    coverage = await compute_protocol_coverage(protocol.id, db)
 
     measurements_res = await db.execute(
         select(Measurement)
@@ -368,7 +367,6 @@ async def create_llm_review(
     out_of_limits = sum(1 for m in measurements if not m.is_within_limits)
     signed_count = sum(1 for m in measurements if m.is_signed)
 
-    # --- ЗМІНА 2: точний розрахунок порушень по кожному параметру в Python ---
     temp_range = _format_range(protocol.min_temp_c, protocol.max_temp_c, "°C")
     current_range = _format_range(protocol.min_current_a, protocol.max_current_a, "A")
 
@@ -392,7 +390,6 @@ async def create_llm_review(
             "id": protocol.id,
             "title": protocol.title,
             "status": protocol.status,
-            # --- ЗМІНА 3: передаємо фактичні умови випробувань ---
             "conditions": protocol.conditions,
             "limits": {
                 "min_temp_c": protocol.min_temp_c,
@@ -425,7 +422,6 @@ async def create_llm_review(
             "out_of_limits": out_of_limits,
             "max_temp_c": max((m.temperature_c for m in measurements), default=None),
             "max_current_a": max((m.current_a for m in measurements), default=None),
-            # --- ЗМІНА 4: явні прапорці та переліки порушень для LLM ---
             "temp_out_of_limits": bool(temp_violations),
             "current_out_of_limits": bool(current_violations),
             "temp_violations": temp_violations,
@@ -451,7 +447,7 @@ async def create_llm_review(
     log = LLMReviewLog(
         protocol_id=protocol.id,
         checklist_id=protocol.checklist_id,
-        requested_by_id=payload.requested_by_id,
+        requested_by_id=current_user.id,
         model_name=model_name,
         prompt_text=prompt_text,
         response_json=response_json,
@@ -464,7 +460,9 @@ async def create_llm_review(
 
 @llm_router.get("/", response_model=list[LLMReviewResponse])
 async def list_llm_reviews(
-    protocol_id: int | None = None, db: AsyncSession = Depends(get_db)
+    protocol_id: int | None = None,
+    _: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
 ):
     query = select(LLMReviewLog).order_by(LLMReviewLog.id.desc())
     if protocol_id is not None:

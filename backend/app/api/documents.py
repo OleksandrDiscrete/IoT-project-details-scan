@@ -1,6 +1,8 @@
 import asyncio
 import mimetypes
+from enum import Enum
 from pathlib import Path
+from typing import Any
 from urllib.parse import quote
 from uuid import uuid4
 
@@ -19,9 +21,10 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
+from app.core.deps import get_current_user, require_roles
 from app.models.document import Approval, ApprovalDecision, DocumentVersion
 from app.models.product import Requirement
-from app.models.protocol import Evidence, EvidenceStatus, TestProtocol
+from app.models.protocol import Evidence, EvidenceStatus, ProtocolStatus, TestProtocol
 from app.models.user import User, UserRole
 from app.schemas.document import (
     ApprovalCreate,
@@ -36,148 +39,36 @@ from app.services.storage import storage_service
 documents_router = APIRouter(prefix="/documents", tags=["Documents & Coverage"])
 approvals_router = APIRouter(prefix="/approvals", tags=["Approvals"])
 
-REVIEWER_ROLES = {UserRole.REVIEWER, UserRole.MANAGER, UserRole.ADMIN}
+REVIEWER_ROLES = {
+    UserRole.REVIEWER.value,
+    UserRole.MANAGER.value,
+    UserRole.ADMIN.value,
+}
+LOCKED_PROTOCOL_STATUSES = {ProtocolStatus.APPROVED, ProtocolStatus.ARCHIVED}
+MAX_UPLOAD_SIZE_BYTES = 50 * 1024 * 1024  # 50 МБ
 
 
-@documents_router.post(
-    "/versions",
-    response_model=DocumentVersionResponse,
-    status_code=status.HTTP_201_CREATED,
-)
-async def upload_document_version(
-    protocol_id: int = Form(...),
-    doc_type: DocType = Form(...),
-    author_id: int = Form(...),
-    file: UploadFile = File(...),
-    db: AsyncSession = Depends(get_db),
-):
-    protocol = await db.get(TestProtocol, protocol_id)
-    if not protocol:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Протокол із вказаним protocol_id не знайдено",
-        )
-    if not await db.get(User, author_id):
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Користувача із вказаним author_id не знайдено",
-        )
-
-    file_bytes = await file.read()
-    if not file_bytes:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Файл документа порожній",
-        )
-
-    max_ver_result = await db.execute(
-        select(func.max(DocumentVersion.version_number)).where(
-            DocumentVersion.protocol_id == protocol_id,
-            DocumentVersion.doc_type == doc_type.value,
-        )
-    )
-    next_version = (max_ver_result.scalar_one_or_none() or 0) + 1
-
-    original_name = Path(file.filename or f"{doc_type.value}.bin").name
-    suffix = Path(original_name).suffix.lower()
-    mime_type = file.content_type or "application/octet-stream"
-    sha256_hash = storage_service.compute_sha256(file_bytes)
-    s3_key = (
-        f"products/{protocol.product_id}/protocols/{protocol_id}"
-        f"/docs/{doc_type.value}/v{next_version}_{uuid4().hex[:8]}{suffix}"
-    )
-
-    try:
-        await asyncio.to_thread(
-            storage_service.upload_bytes, s3_key, file_bytes, mime_type
-        )
-    except (ClientError, BotoCoreError) as exc:
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Помилка завантаження документа в S3-сховище: {exc}",
-        ) from exc
-
-    doc_version = DocumentVersion(
-        protocol_id=protocol_id,
-        version_number=next_version,
-        doc_type=doc_type.value,
-        s3_key=s3_key,
-        sha256_hash=sha256_hash,
-        author_id=author_id,
-    )
-    db.add(doc_version)
-    await db.commit()
-    await db.refresh(doc_version)
-    return doc_version
+def _as_str(value: Any) -> str:
+    return value.value if isinstance(value, Enum) else str(value)
 
 
-@documents_router.get("/versions", response_model=list[DocumentVersionResponse])
-async def list_document_versions(
-    protocol_id: int | None = None,
-    doc_type: DocType | None = None,
-    db: AsyncSession = Depends(get_db),
-):
-    query = select(DocumentVersion).order_by(
-        DocumentVersion.protocol_id,
-        DocumentVersion.doc_type,
-        DocumentVersion.version_number,
-    )
-    if protocol_id is not None:
-        query = query.where(DocumentVersion.protocol_id == protocol_id)
-    if doc_type is not None:
-        query = query.where(DocumentVersion.doc_type == doc_type.value)
-    result = await db.execute(query)
-    return result.scalars().all()
+async def _read_file_with_limit(file: UploadFile, max_bytes: int) -> bytes:
+    chunks: list[bytes] = []
+    total = 0
+    while chunk := await file.read(1024 * 1024):
+        total += len(chunk)
+        if total > max_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail=f"Файл перевищує дозволений ліміт ({max_bytes // (1024 * 1024)} МБ)",
+            )
+        chunks.append(chunk)
+    return b"".join(chunks)
 
 
-@documents_router.get("/versions/{version_id}/download")
-async def download_document_version(
-    version_id: int, db: AsyncSession = Depends(get_db)
-):
-    doc_version = await db.get(DocumentVersion, version_id)
-    if not doc_version:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Версію документа не знайдено",
-        )
-
-    try:
-        data = await asyncio.to_thread(
-            storage_service.download_bytes, doc_version.s3_key
-        )
-    except (ClientError, BotoCoreError) as exc:
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Помилка читання документа з S3-сховища: {exc}",
-        ) from exc
-
-    actual_hash = storage_service.compute_sha256(data)
-    if actual_hash != doc_version.sha256_hash:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Порушення цілісності документа: SHA-256 не збігається (BR-2)",
-        )
-
-    file_name = Path(doc_version.s3_key).name
-    media_type = mimetypes.guess_type(file_name)[0] or "application/octet-stream"
-    encoded_name = quote(file_name)
-    return Response(
-        content=data,
-        media_type=media_type,
-        headers={
-            "Content-Disposition": f"attachment; filename*=UTF-8''{encoded_name}",
-            "X-Document-SHA256": actual_hash,
-        },
-    )
-
-
-@documents_router.get(
-    "/protocols/{protocol_id}/coverage",
-    response_model=ProtocolCoverageResponse,
-)
-async def get_protocol_coverage(
-    protocol_id: int, db: AsyncSession = Depends(get_db)
-):
+async def compute_protocol_coverage(
+    protocol_id: int, db: AsyncSession
+) -> ProtocolCoverageResponse:
     protocol = await db.get(TestProtocol, protocol_id)
     if not protocol:
         raise HTTPException(
@@ -197,7 +88,6 @@ async def get_protocol_coverage(
     )
     all_evidences = ev_result.scalars().all()
 
-    # BR-2: відсіюємо старі докази, які були замінені новішими версіями
     superseded_ids = {
         ev.replaces_evidence_id
         for ev in all_evidences
@@ -252,10 +142,11 @@ async def get_protocol_coverage(
     total_coverage = (
         round((approved_total / total_reqs) * 100, 2) if total_reqs else 0.0
     )
-    if mandatory_total:
-        mandatory_coverage = round((approved_mandatory / mandatory_total) * 100, 2)
-    else:
-        mandatory_coverage = total_coverage
+    mandatory_coverage = (
+        round((approved_mandatory / mandatory_total) * 100, 2)
+        if mandatory_total
+        else total_coverage
+    )
 
     return ProtocolCoverageResponse(
         protocol_id=protocol.id,
@@ -273,21 +164,165 @@ async def get_protocol_coverage(
     )
 
 
+@documents_router.post(
+    "/versions",
+    response_model=DocumentVersionResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def upload_document_version(
+    protocol_id: int = Form(...),
+    doc_type: DocType = Form(...),
+    file: UploadFile = File(...),
+    current_user: User = Depends(
+        require_roles(UserRole.ENGINEER, UserRole.MANAGER, UserRole.ADMIN)
+    ),
+    db: AsyncSession = Depends(get_db),
+):
+    protocol = await db.get(TestProtocol, protocol_id)
+    if not protocol:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Протокол із вказаним protocol_id не знайдено",
+        )
+    if ProtocolStatus(protocol.status) in LOCKED_PROTOCOL_STATUSES:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Завантажувати документи в протокол зі статусом '{protocol.status}' заборонено",
+        )
+
+    file_bytes = await _read_file_with_limit(file, MAX_UPLOAD_SIZE_BYTES)
+    if not file_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Файл документа порожній",
+        )
+
+    max_ver_result = await db.execute(
+        select(func.max(DocumentVersion.version_number)).where(
+            DocumentVersion.protocol_id == protocol_id,
+            DocumentVersion.doc_type == doc_type.value,
+        )
+    )
+    next_version = (max_ver_result.scalar_one_or_none() or 0) + 1
+
+    original_name = Path(file.filename or f"{doc_type.value}.bin").name
+    suffix = Path(original_name).suffix.lower()
+    mime_type = file.content_type or "application/octet-stream"
+    sha256_hash = storage_service.compute_sha256(file_bytes)
+    s3_key = (
+        f"products/{protocol.product_id}/protocols/{protocol_id}"
+        f"/docs/{doc_type.value}/v{next_version}_{uuid4().hex[:8]}{suffix}"
+    )
+
+    try:
+        await asyncio.to_thread(
+            storage_service.upload_bytes, s3_key, file_bytes, mime_type
+        )
+    except (ClientError, BotoCoreError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Помилка завантаження документа в S3-сховище: {exc}",
+        ) from exc
+
+    doc_version = DocumentVersion(
+        protocol_id=protocol_id,
+        version_number=next_version,
+        doc_type=doc_type.value,
+        s3_key=s3_key,
+        sha256_hash=sha256_hash,
+        author_id=current_user.id,
+    )
+    db.add(doc_version)
+    await db.commit()
+    await db.refresh(doc_version)
+    return doc_version
+
+
+@documents_router.get("/versions", response_model=list[DocumentVersionResponse])
+async def list_document_versions(
+    protocol_id: int | None = None,
+    doc_type: DocType | None = None,
+    _: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    query = select(DocumentVersion).order_by(
+        DocumentVersion.protocol_id,
+        DocumentVersion.doc_type,
+        DocumentVersion.version_number,
+    )
+    if protocol_id is not None:
+        query = query.where(DocumentVersion.protocol_id == protocol_id)
+    if doc_type is not None:
+        query = query.where(DocumentVersion.doc_type == doc_type.value)
+    result = await db.execute(query)
+    return result.scalars().all()
+
+
+@documents_router.get("/versions/{version_id}/download")
+async def download_document_version(
+    version_id: int,
+    _: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    doc_version = await db.get(DocumentVersion, version_id)
+    if not doc_version:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Версію документа не знайдено",
+        )
+
+    try:
+        data = await asyncio.to_thread(
+            storage_service.download_bytes, doc_version.s3_key
+        )
+    except (ClientError, BotoCoreError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Помилка читання документа з S3-сховища: {exc}",
+        ) from exc
+
+    actual_hash = storage_service.compute_sha256(data)
+    if actual_hash != doc_version.sha256_hash:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Порушення цілісності документа: SHA-256 не збігається (BR-2)",
+        )
+
+    file_name = Path(doc_version.s3_key).name
+    media_type = mimetypes.guess_type(file_name)[0] or "application/octet-stream"
+    encoded_name = quote(file_name)
+    return Response(
+        content=data,
+        media_type=media_type,
+        headers={
+            "Content-Disposition": f"attachment; filename*=UTF-8''{encoded_name}",
+            "X-Document-SHA256": actual_hash,
+        },
+    )
+
+
+@documents_router.get(
+    "/protocols/{protocol_id}/coverage",
+    response_model=ProtocolCoverageResponse,
+)
+async def get_protocol_coverage(
+    protocol_id: int,
+    _: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await compute_protocol_coverage(protocol_id, db)
+
+
 @approvals_router.post(
     "/",
     response_model=ApprovalResponse,
     status_code=status.HTTP_201_CREATED,
 )
 async def create_approval(
-    payload: ApprovalCreate, db: AsyncSession = Depends(get_db)
+    payload: ApprovalCreate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
 ):
-    reviewer = await db.get(User, payload.reviewer_id)
-    if not reviewer:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Рецензента із вказаним reviewer_id не знайдено",
-        )
-
     if payload.document_version_id is not None:
         doc = await db.get(DocumentVersion, payload.document_version_id)
         if not doc:
@@ -295,13 +330,19 @@ async def create_approval(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Версію документа не знайдено",
             )
+        protocol = await db.get(TestProtocol, doc.protocol_id)
+        if protocol and ProtocolStatus(protocol.status) in LOCKED_PROTOCOL_STATUSES:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Погоджувати документи у протоколі зі статусом '{protocol.status}' заборонено",
+            )
         # BR-5: перевірка конфлікту інтересів до перевірки ролі
-        if doc.author_id == payload.reviewer_id:
+        if doc.author_id == current_user.id:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Автор не може погоджувати власну версію документа (BR-5)",
             )
-        if reviewer.role not in REVIEWER_ROLES:
+        if _as_str(current_user.role) not in REVIEWER_ROLES:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Погоджувати документи може лише reviewer, manager або admin",
@@ -322,13 +363,19 @@ async def create_approval(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Доказ не знайдено",
             )
+        protocol = await db.get(TestProtocol, evidence.protocol_id)
+        if protocol and ProtocolStatus(protocol.status) in LOCKED_PROTOCOL_STATUSES:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Погоджувати докази у протоколі зі статусом '{protocol.status}' заборонено",
+            )
         # BR-5: перевірка конфлікту інтересів до перевірки ролі
-        if evidence.uploaded_by_id == payload.reviewer_id:
+        if evidence.uploaded_by_id == current_user.id:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Автор доказу не може погоджувати власний доказ (BR-5)",
             )
-        if reviewer.role not in REVIEWER_ROLES:
+        if _as_str(current_user.role) not in REVIEWER_ROLES:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Погоджувати докази може лише reviewer, manager або admin",
@@ -350,7 +397,7 @@ async def create_approval(
     approval = Approval(
         document_version_id=payload.document_version_id,
         evidence_id=payload.evidence_id,
-        reviewer_id=payload.reviewer_id,
+        reviewer_id=current_user.id,
         decision=payload.decision.value,
         comment=payload.comment,
     )
@@ -364,6 +411,7 @@ async def create_approval(
 async def list_approvals(
     document_version_id: int | None = None,
     evidence_id: int | None = None,
+    _: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     query = select(Approval).order_by(Approval.id)
