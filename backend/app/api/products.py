@@ -3,14 +3,20 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
+from app.core.deps import get_current_user, require_roles
 from app.models.product import Product
+from app.models.user import User, UserRole
 from app.schemas.product import ProductCreate, ProductResponse
 
 router = APIRouter(prefix="/products", tags=["Products"])
 
 
 @router.post("/", response_model=ProductResponse, status_code=status.HTTP_201_CREATED)
-async def create_product(payload: ProductCreate, db: AsyncSession = Depends(get_db)):
+async def create_product(
+    payload: ProductCreate,
+    _: User = Depends(require_roles(UserRole.ENGINEER, UserRole.MANAGER, UserRole.ADMIN)),
+    db: AsyncSession = Depends(get_db),
+):
     existing = await db.execute(
         select(Product).where(
             (Product.serial_number == payload.serial_number)
@@ -31,13 +37,20 @@ async def create_product(payload: ProductCreate, db: AsyncSession = Depends(get_
 
 
 @router.get("/", response_model=list[ProductResponse])
-async def list_products(db: AsyncSession = Depends(get_db)):
+async def list_products(
+    _: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
     result = await db.execute(select(Product).order_by(Product.id))
     return result.scalars().all()
 
 
 @router.get("/by-qr/{qr_code}", response_model=ProductResponse)
-async def get_product_by_qr(qr_code: str, db: AsyncSession = Depends(get_db)):
+async def get_product_by_qr(
+    qr_code: str,
+    _: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
     result = await db.execute(select(Product).where(Product.qr_code == qr_code))
     product = result.scalar_one_or_none()
     if not product:

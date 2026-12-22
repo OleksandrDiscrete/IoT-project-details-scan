@@ -6,7 +6,6 @@ from pydantic import BaseModel, ConfigDict, Field
 
 class DossierCreate(BaseModel):
     protocol_id: int = Field(..., examples=[1])
-    generated_by_id: int = Field(..., examples=[1])
     include_files: bool = Field(
         default=False,
         description="Чи пакувати самі файли доказів із S3 всередину ZIP-архіву",
@@ -28,7 +27,6 @@ class DossierResponse(BaseModel):
 
 class LLMReviewRequest(BaseModel):
     protocol_id: int = Field(..., examples=[1])
-    requested_by_id: int = Field(..., examples=[1])
 
 
 class LLMReviewResponse(BaseModel):

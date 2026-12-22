@@ -8,7 +8,6 @@ from app.models.protocol import ProtocolStatus
 class ProtocolCreate(BaseModel):
     product_id: int = Field(..., examples=[1])
     checklist_id: int = Field(..., examples=[1])
-    executor_id: int = Field(..., examples=[1])
     title: str = Field(
         ...,
         min_length=2,
@@ -69,18 +68,12 @@ class MeasurementCreate(BaseModel):
     )
     temperature_c: float = Field(..., examples=[42.5])
     current_a: float = Field(..., examples=[1.15])
-    is_signed: bool = Field(default=False)
-    signed_by_id: int | None = Field(default=None)
     measured_at: datetime | None = Field(default=None)
 
 
 class MeasurementUpdate(BaseModel):
     temperature_c: float | None = Field(default=None, examples=[43.0])
     current_a: float | None = Field(default=None, examples=[1.2])
-
-
-class MeasurementSignRequest(BaseModel):
-    signed_by_id: int = Field(..., examples=[1])
 
 
 class MeasurementResponse(BaseModel):
