@@ -79,3 +79,47 @@ class ProtocolCoverageResponse(BaseModel):
     total_coverage_percent: float
     missing_mandatory_codes: list[str]
     requirements: list[CoverageRequirementItem]
+
+
+class MissingEvidenceRequirementItem(BaseModel):
+    requirement_id: int
+    code: str
+    title: str
+    is_mandatory: bool
+
+
+class UnapprovedEvidenceItem(BaseModel):
+    evidence_id: int
+    requirement_id: int
+    file_name: str
+    status: str
+    uploaded_by_id: int
+
+
+class OutOfLimitsMeasurementItem(BaseModel):
+    measurement_id: int
+    device_id: str
+    temperature_c: float
+    current_a: float
+    measured_at: datetime
+    is_signed: bool
+    reasons: list[str]
+
+
+class UnsignedMeasurementItem(BaseModel):
+    measurement_id: int
+    device_id: str
+    measured_at: datetime
+
+
+class ProtocolCompletenessResponse(BaseModel):
+    protocol_id: int
+    protocol_status: str
+    is_complete: bool
+    requirements_without_evidence: list[MissingEvidenceRequirementItem]
+    evidences_without_approval: list[UnapprovedEvidenceItem]
+    protocol_without_approved_document: bool
+    approved_documents_count: int
+    latest_document_statuses: dict[str, str]
+    measurements_out_of_limits: list[OutOfLimitsMeasurementItem]
+    unsigned_measurements: list[UnsignedMeasurementItem]

@@ -25,6 +25,7 @@ from app.schemas.protocol import (
     ProtocolResponse,
     ProtocolStatusUpdate,
 )
+from app.services.audit_log import log_action
 
 router = APIRouter(prefix="/protocols", tags=["Protocols & Measurements"])
 
@@ -150,6 +151,19 @@ async def create_protocol(
 
     protocol = TestProtocol(**payload.model_dump(), executor_id=current_user.id)
     db.add(protocol)
+    await db.flush()
+    await log_action(
+        db,
+        user_id=current_user.id,
+        action="protocol.create",
+        entity="test_protocol",
+        entity_id=protocol.id,
+        details={
+            "product_id": protocol.product_id,
+            "checklist_id": protocol.checklist_id,
+            "title": protocol.title,
+        },
+    )
     await db.commit()
     await db.refresh(protocol)
     return protocol
@@ -234,6 +248,17 @@ async def update_protocol_status(
             )
 
     protocol.status = payload.status
+    await log_action(
+        db,
+        user_id=current_user.id,
+        action="protocol.status_change",
+        entity="test_protocol",
+        entity_id=protocol.id,
+        details={
+            "from_status": _as_str(current_status),
+            "to_status": _as_str(payload.status),
+        },
+    )
     await db.commit()
     await db.refresh(protocol)
     return protocol
@@ -247,7 +272,7 @@ async def update_protocol_status(
 async def add_measurement(
     protocol_id: int,
     payload: MeasurementCreate,
-    _: User = Depends(
+    current_user: User = Depends(
         require_roles(UserRole.ENGINEER, UserRole.MANAGER, UserRole.ADMIN)
     ),
     db: AsyncSession = Depends(get_db),
@@ -281,6 +306,21 @@ async def add_measurement(
         measured_at=ensure_utc(payload.measured_at),
     )
     db.add(measurement)
+    await db.flush()
+    await log_action(
+        db,
+        user_id=current_user.id,
+        action="measurement.create",
+        entity="measurement",
+        entity_id=measurement.id,
+        details={
+            "protocol_id": protocol.id,
+            "device_id": measurement.device_id,
+            "temperature_c": measurement.temperature_c,
+            "current_a": measurement.current_a,
+            "is_within_limits": measurement.is_within_limits,
+        },
+    )
     await db.commit()
     await db.refresh(measurement)
     return measurement
@@ -316,7 +356,7 @@ async def update_measurement(
     protocol_id: int,
     measurement_id: int,
     payload: MeasurementUpdate,
-    _: User = Depends(
+    current_user: User = Depends(
         require_roles(UserRole.ENGINEER, UserRole.MANAGER, UserRole.ADMIN)
     ),
     db: AsyncSession = Depends(get_db),
@@ -347,13 +387,36 @@ async def update_measurement(
             detail=f"Редагувати вимірювання в статусі '{protocol.status}' заборонено",
         )
 
+    changes: dict[str, dict[str, float]] = {}
     if payload.temperature_c is not None:
+        if payload.temperature_c != measurement.temperature_c:
+            changes["temperature_c"] = {
+                "from": measurement.temperature_c,
+                "to": payload.temperature_c,
+            }
         measurement.temperature_c = payload.temperature_c
     if payload.current_a is not None:
+        if payload.current_a != measurement.current_a:
+            changes["current_a"] = {
+                "from": measurement.current_a,
+                "to": payload.current_a,
+            }
         measurement.current_a = payload.current_a
 
     measurement.is_within_limits = check_limits(
         protocol, measurement.temperature_c, measurement.current_a
+    )
+    await log_action(
+        db,
+        user_id=current_user.id,
+        action="measurement.update",
+        entity="measurement",
+        entity_id=measurement.id,
+        details={
+            "protocol_id": protocol.id,
+            "changes": changes,
+            "is_within_limits": measurement.is_within_limits,
+        },
     )
     await db.commit()
     await db.refresh(measurement)
@@ -400,6 +463,18 @@ async def sign_measurement(
     measurement.is_signed = True
     measurement.signed_by_id = current_user.id
     measurement.signed_at = datetime.now(timezone.utc)
+    await log_action(
+        db,
+        user_id=current_user.id,
+        action="measurement.sign",
+        entity="measurement",
+        entity_id=measurement.id,
+        details={
+            "protocol_id": protocol.id,
+            "device_id": measurement.device_id,
+            "is_within_limits": measurement.is_within_limits,
+        },
+    )
     await db.commit()
     await db.refresh(measurement)
     return measurement

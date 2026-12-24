@@ -7,6 +7,7 @@ from app.core.deps import get_current_user, require_roles
 from app.models.product import Product
 from app.models.user import User, UserRole
 from app.schemas.product import ProductCreate, ProductResponse
+from app.services.audit_log import log_action
 
 router = APIRouter(prefix="/products", tags=["Products"])
 
@@ -14,7 +15,9 @@ router = APIRouter(prefix="/products", tags=["Products"])
 @router.post("/", response_model=ProductResponse, status_code=status.HTTP_201_CREATED)
 async def create_product(
     payload: ProductCreate,
-    _: User = Depends(require_roles(UserRole.ENGINEER, UserRole.MANAGER, UserRole.ADMIN)),
+    current_user: User = Depends(
+        require_roles(UserRole.ENGINEER, UserRole.MANAGER, UserRole.ADMIN)
+    ),
     db: AsyncSession = Depends(get_db),
 ):
     existing = await db.execute(
@@ -31,6 +34,19 @@ async def create_product(
 
     product = Product(**payload.model_dump())
     db.add(product)
+    await db.flush()
+    await log_action(
+        db,
+        user_id=current_user.id,
+        action="product.create",
+        entity="product",
+        entity_id=product.id,
+        details={
+            "serial_number": product.serial_number,
+            "qr_code": product.qr_code,
+            "name": product.name,
+        },
+    )
     await db.commit()
     await db.refresh(product)
     return product

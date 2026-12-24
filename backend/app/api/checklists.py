@@ -8,6 +8,7 @@ from app.core.deps import get_current_user, require_roles
 from app.models.product import Checklist, Requirement
 from app.models.user import User, UserRole
 from app.schemas.checklist import ChecklistCreate, ChecklistResponse
+from app.services.audit_log import log_action
 
 router = APIRouter(prefix="/checklists", tags=["Checklists"])
 
@@ -27,6 +28,18 @@ async def create_checklist(
         requirements=[Requirement(**req.model_dump()) for req in payload.requirements],
     )
     db.add(checklist)
+    await db.flush()
+    await log_action(
+        db,
+        user_id=current_user.id,
+        action="checklist.create",
+        entity="checklist",
+        entity_id=checklist.id,
+        details={
+            "title": checklist.title,
+            "requirements_count": len(payload.requirements),
+        },
+    )
     await db.commit()
 
     result = await db.execute(

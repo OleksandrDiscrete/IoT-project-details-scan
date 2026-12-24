@@ -23,6 +23,7 @@ from app.models.product import Product, Requirement
 from app.models.protocol import Evidence, ProtocolStatus, TestProtocol
 from app.models.user import User, UserRole
 from app.schemas.evidence import EvidenceResponse
+from app.services.audit_log import log_action
 from app.services.storage import storage_service
 
 router = APIRouter(prefix="/evidences", tags=["Evidences"])
@@ -159,6 +160,24 @@ async def upload_evidence(
     )
     db.add(evidence)
     try:
+        await db.flush()
+        await log_action(
+            db,
+            user_id=current_user.id,
+            action="evidence.upload",
+            entity="evidence",
+            entity_id=evidence.id,
+            details={
+                "client_uuid": client_uuid,
+                "product_id": product_id,
+                "protocol_id": protocol_id,
+                "requirement_id": requirement_id,
+                "replaces_evidence_id": replaces_evidence_id,
+                "file_name": original_name,
+                "file_size": len(file_bytes),
+                "sha256_hash": sha256_hash,
+            },
+        )
         await db.commit()
     except IntegrityError:
         await db.rollback()

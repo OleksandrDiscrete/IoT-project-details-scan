@@ -24,7 +24,13 @@ from app.core.database import get_db
 from app.core.deps import get_current_user, require_roles
 from app.models.document import Approval, ApprovalDecision, DocumentVersion
 from app.models.product import Requirement
-from app.models.protocol import Evidence, EvidenceStatus, ProtocolStatus, TestProtocol
+from app.models.protocol import (
+    Evidence,
+    EvidenceStatus,
+    Measurement,
+    ProtocolStatus,
+    TestProtocol,
+)
 from app.models.user import User, UserRole
 from app.schemas.document import (
     ApprovalCreate,
@@ -32,8 +38,14 @@ from app.schemas.document import (
     CoverageRequirementItem,
     DocType,
     DocumentVersionResponse,
+    MissingEvidenceRequirementItem,
+    OutOfLimitsMeasurementItem,
+    ProtocolCompletenessResponse,
     ProtocolCoverageResponse,
+    UnapprovedEvidenceItem,
+    UnsignedMeasurementItem,
 )
+from app.services.audit_log import log_action
 from app.services.storage import storage_service
 
 documents_router = APIRouter(prefix="/documents", tags=["Documents & Coverage"])
@@ -224,6 +236,19 @@ async def upload_document_version(
             detail=f"Помилка завантаження документа в S3-сховище: {exc}",
         ) from exc
 
+    # BR-5: нова версія скасовує попередні pending/approved версії цього ж типу
+    prev_versions_res = await db.execute(
+        select(DocumentVersion).where(
+            DocumentVersion.protocol_id == protocol_id,
+            DocumentVersion.doc_type == doc_type.value,
+            DocumentVersion.status.in_(("pending", "approved")),
+        )
+    )
+    superseded_ids: list[int] = []
+    for prev in prev_versions_res.scalars().all():
+        prev.status = "superseded"
+        superseded_ids.append(prev.id)
+
     doc_version = DocumentVersion(
         protocol_id=protocol_id,
         version_number=next_version,
@@ -233,6 +258,21 @@ async def upload_document_version(
         author_id=current_user.id,
     )
     db.add(doc_version)
+    await db.flush()
+    await log_action(
+        db,
+        user_id=current_user.id,
+        action="document_version.upload",
+        entity="document_version",
+        entity_id=doc_version.id,
+        details={
+            "protocol_id": protocol_id,
+            "doc_type": doc_type.value,
+            "version_number": next_version,
+            "sha256_hash": sha256_hash,
+            "superseded_version_ids": superseded_ids,
+        },
+    )
     await db.commit()
     await db.refresh(doc_version)
     return doc_version
@@ -313,6 +353,147 @@ async def get_protocol_coverage(
     return await compute_protocol_coverage(protocol_id, db)
 
 
+@documents_router.get(
+    "/protocols/{protocol_id}/completeness",
+    response_model=ProtocolCompletenessResponse,
+)
+async def get_protocol_completeness(
+    protocol_id: int,
+    _: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    protocol = await db.get(TestProtocol, protocol_id)
+    if not protocol:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Протокол не знайдено",
+        )
+
+    reqs = (
+        await db.execute(
+            select(Requirement)
+            .where(Requirement.checklist_id == protocol.checklist_id)
+            .order_by(Requirement.id)
+        )
+    ).scalars().all()
+
+    all_evs = (
+        await db.execute(
+            select(Evidence)
+            .where(Evidence.protocol_id == protocol_id)
+            .order_by(Evidence.id)
+        )
+    ).scalars().all()
+    superseded_ids = {
+        ev.replaces_evidence_id
+        for ev in all_evs
+        if ev.replaces_evidence_id is not None
+    }
+    active_evs = [ev for ev in all_evs if ev.id not in superseded_ids]
+
+    # 1) Вимоги без жодного актуального доказу
+    req_ids_with_evidence = {ev.requirement_id for ev in active_evs}
+    requirements_without_evidence = [
+        MissingEvidenceRequirementItem(
+            requirement_id=r.id,
+            code=r.code,
+            title=r.title,
+            is_mandatory=r.is_mandatory,
+        )
+        for r in reqs
+        if r.id not in req_ids_with_evidence
+    ]
+
+    # 2) Актуальні докази без схвалення (pending / rejected)
+    evidences_without_approval = [
+        UnapprovedEvidenceItem(
+            evidence_id=ev.id,
+            requirement_id=ev.requirement_id,
+            file_name=ev.file_name,
+            status=_as_str(ev.status),
+            uploaded_by_id=ev.uploaded_by_id,
+        )
+        for ev in active_evs
+        if ev.status != EvidenceStatus.APPROVED
+    ]
+
+    # 3) Наявність погодженої версії документа
+    docs = (
+        await db.execute(
+            select(DocumentVersion)
+            .where(DocumentVersion.protocol_id == protocol_id)
+            .order_by(DocumentVersion.doc_type, DocumentVersion.version_number)
+        )
+    ).scalars().all()
+    approved_docs_cnt = sum(1 for d in docs if _as_str(d.status) == "approved")
+    latest_doc_statuses: dict[str, str] = {}
+    for d in docs:
+        latest_doc_statuses[_as_str(d.doc_type)] = _as_str(d.status)
+    protocol_without_approved_document = approved_docs_cnt == 0
+
+    # 4) Вимірювання за межами допусків (+ довідково непідписані)
+    measurements = (
+        await db.execute(
+            select(Measurement)
+            .where(Measurement.protocol_id == protocol_id)
+            .order_by(Measurement.measured_at, Measurement.id)
+        )
+    ).scalars().all()
+    out_of_limits_items: list[OutOfLimitsMeasurementItem] = []
+    unsigned_items: list[UnsignedMeasurementItem] = []
+
+    for m in measurements:
+        if not m.is_signed:
+            unsigned_items.append(
+                UnsignedMeasurementItem(
+                    measurement_id=m.id,
+                    device_id=m.device_id,
+                    measured_at=m.measured_at,
+                )
+            )
+        reasons: list[str] = []
+        if protocol.min_temp_c is not None and m.temperature_c < protocol.min_temp_c:
+            reasons.append(f"temp {m.temperature_c} °C < min {protocol.min_temp_c} °C")
+        if protocol.max_temp_c is not None and m.temperature_c > protocol.max_temp_c:
+            reasons.append(f"temp {m.temperature_c} °C > max {protocol.max_temp_c} °C")
+        if protocol.min_current_a is not None and m.current_a < protocol.min_current_a:
+            reasons.append(f"current {m.current_a} A < min {protocol.min_current_a} A")
+        if protocol.max_current_a is not None and m.current_a > protocol.max_current_a:
+            reasons.append(f"current {m.current_a} A > max {protocol.max_current_a} A")
+        if reasons or not m.is_within_limits:
+            out_of_limits_items.append(
+                OutOfLimitsMeasurementItem(
+                    measurement_id=m.id,
+                    device_id=m.device_id,
+                    temperature_c=m.temperature_c,
+                    current_a=m.current_a,
+                    measured_at=m.measured_at,
+                    is_signed=m.is_signed,
+                    reasons=reasons or ["out_of_limits"],
+                )
+            )
+
+    is_complete = (
+        not requirements_without_evidence
+        and not evidences_without_approval
+        and not protocol_without_approved_document
+        and not out_of_limits_items
+    )
+
+    return ProtocolCompletenessResponse(
+        protocol_id=protocol.id,
+        protocol_status=_as_str(protocol.status),
+        is_complete=is_complete,
+        requirements_without_evidence=requirements_without_evidence,
+        evidences_without_approval=evidences_without_approval,
+        protocol_without_approved_document=protocol_without_approved_document,
+        approved_documents_count=approved_docs_cnt,
+        latest_document_statuses=latest_doc_statuses,
+        measurements_out_of_limits=out_of_limits_items,
+        unsigned_measurements=unsigned_items,
+    )
+
+
 @approvals_router.post(
     "/",
     response_model=ApprovalResponse,
@@ -347,7 +528,15 @@ async def create_approval(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Погоджувати документи може лише reviewer, manager або admin",
             )
-        if doc.status != "pending":
+        if _as_str(doc.status) == "superseded":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=(
+                    "Цю версію документа замінено новішою ('superseded'), "
+                    "погодження заборонено (BR-5)"
+                ),
+            )
+        if _as_str(doc.status) != "pending":
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail=(
@@ -402,6 +591,28 @@ async def create_approval(
         comment=payload.comment,
     )
     db.add(approval)
+    await db.flush()
+    await log_action(
+        db,
+        user_id=current_user.id,
+        action="approval.create",
+        entity="approval",
+        entity_id=approval.id,
+        details={
+            "target_type": (
+                "document_version"
+                if payload.document_version_id is not None
+                else "evidence"
+            ),
+            "target_id": (
+                payload.document_version_id
+                if payload.document_version_id is not None
+                else payload.evidence_id
+            ),
+            "protocol_id": protocol.id if protocol else None,
+            "decision": payload.decision.value,
+        },
+    )
     await db.commit()
     await db.refresh(approval)
     return approval

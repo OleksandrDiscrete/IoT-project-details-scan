@@ -14,6 +14,8 @@ from app.models.protocol import (
     TestProtocol,
 )
 from app.models.user import User, UserRole
+from app.models.audit_log import AuditLog
+
 
 __all__ = [
     "User",
