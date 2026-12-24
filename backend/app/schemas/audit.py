@@ -8,7 +8,7 @@ class DossierCreate(BaseModel):
     protocol_id: int = Field(..., examples=[1])
     include_files: bool = Field(
         default=False,
-        description="Чи пакувати самі файли доказів із S3 всередину ZIP-архіву",
+        description="Чи пакувати схвалені файли доказів і погоджені версії документів із S3 всередину ZIP-архіву",
     )
 
 

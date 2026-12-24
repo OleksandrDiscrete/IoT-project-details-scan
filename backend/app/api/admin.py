@@ -1,21 +1,29 @@
 import asyncio
-import io
-import json
-import zipfile
+import secrets
 from datetime import datetime, timezone
 from enum import Enum
 from typing import Any, Literal
 from urllib.parse import quote
 
 from botocore.exceptions import BotoCoreError, ClientError
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from sqlalchemy import func, or_, select
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    HTTPException,
+    Query,
+    Response,
+    UploadFile,
+    status,
+)
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.core.database import get_db
+from app.core.database import Base, get_db
 from app.core.deps import require_roles
 from app.core.security import hash_password
+from app.models.audit_log import AuditLog
 from app.models.document import Approval, DocumentVersion, Dossier, LLMReviewLog
 from app.models.product import Checklist, Product, Requirement
 from app.models.protocol import Evidence, Measurement, TestProtocol
@@ -27,10 +35,21 @@ from app.schemas.admin import (
     AdminRoleUpdate,
     AdminStatsResponse,
     AdminStatusUpdate,
+    AuditLogResponse,
+    BackupImportResponse,
     IntegrityCheckResponse,
     IntegrityItemResult,
+    UserAnonymizeResponse,
 )
 from app.schemas.user import UserResponse
+from app.services.audit_log import log_action
+from app.services.backup import (
+    BACKUP_TABLE_ORDER,
+    build_encrypted_backup,
+    deserialize_row,
+    parse_encrypted_backup,
+    serialize_value,
+)
 from app.services.storage import storage_service
 
 router = APIRouter(
@@ -39,9 +58,23 @@ router = APIRouter(
     dependencies=[Depends(require_roles(UserRole.ADMIN))],
 )
 
+MAX_BACKUP_SIZE_BYTES = 50 * 1024 * 1024  # 50 МБ
+ANONYMIZED_EMAIL_DOMAIN = "@deleted.invalid"
+PII_DETAIL_KEYS = {"email", "full_name", "actor_email"}
+
 
 def _as_str(value: Any) -> str:
     return value.value if isinstance(value, Enum) else str(value)
+
+
+def _ensure_utc(dt: datetime) -> datetime:
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def _is_anonymized(user: User) -> bool:
+    return user.email.endswith(ANONYMIZED_EMAIL_DOMAIN)
 
 
 async def _count_other_active_admins(db: AsyncSession, exclude_user_id: int) -> int:
@@ -95,7 +128,8 @@ async def update_user_role(
             detail="Користувача не знайдено",
         )
 
-    if _as_str(user.role) == UserRole.ADMIN.value and payload.role != UserRole.ADMIN:
+    previous_role = _as_str(user.role)
+    if previous_role == UserRole.ADMIN.value and payload.role != UserRole.ADMIN:
         if user.id == current_admin.id:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
@@ -108,6 +142,14 @@ async def update_user_role(
             )
 
     user.role = payload.role
+    await log_action(
+        db,
+        user_id=current_admin.id,
+        action="admin.user_role_change",
+        entity="user",
+        entity_id=user.id,
+        details={"from_role": previous_role, "to_role": _as_str(payload.role)},
+    )
     await db.commit()
     await db.refresh(user)
     return AdminActionResponse(
@@ -133,6 +175,12 @@ async def update_user_status(
             detail="Користувача не знайдено",
         )
 
+    if _is_anonymized(user) and payload.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Знеособлений обліковий запис не можна повторно активувати (BR-11)",
+        )
+
     if not payload.is_active:
         if user.id == current_admin.id:
             raise HTTPException(
@@ -149,7 +197,16 @@ async def update_user_status(
                 detail="Неможливо деактивувати останнього активного адміністратора",
             )
 
+    previous_status = user.is_active
     user.is_active = payload.is_active
+    await log_action(
+        db,
+        user_id=current_admin.id,
+        action="admin.user_status_change",
+        entity="user",
+        entity_id=user.id,
+        details={"from_active": previous_status, "to_active": payload.is_active},
+    )
     await db.commit()
     await db.refresh(user)
     state_text = "активовано" if user.is_active else "деактивовано"
@@ -166,6 +223,7 @@ async def update_user_status(
 async def reset_user_password(
     user_id: int,
     payload: AdminPasswordResetRequest,
+    current_admin: User = Depends(require_roles(UserRole.ADMIN)),
     db: AsyncSession = Depends(get_db),
 ):
     user = await db.get(User, user_id)
@@ -174,8 +232,21 @@ async def reset_user_password(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Користувача не знайдено",
         )
+    if _is_anonymized(user):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Неможливо скинути пароль знеособленому обліковому запису (BR-11)",
+        )
 
     user.hashed_password = hash_password(payload.new_password)
+    await log_action(
+        db,
+        user_id=current_admin.id,
+        action="admin.user_password_reset",
+        entity="user",
+        entity_id=user.id,
+        details={"reset_by_admin": True},
+    )
     await db.commit()
     await db.refresh(user)
     return AdminActionResponse(
@@ -184,6 +255,89 @@ async def reset_user_password(
         role=_as_str(user.role),
         is_active=user.is_active,
         message="Пароль користувача успішно скинуто",
+    )
+
+
+@router.post("/users/{user_id}/anonymize", response_model=UserAnonymizeResponse)
+async def anonymize_user(
+    user_id: int,
+    current_admin: User = Depends(require_roles(UserRole.ADMIN)),
+    db: AsyncSession = Depends(get_db),
+):
+    if user_id == current_admin.id:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Адміністратор не може знеособити власний обліковий запис",
+        )
+
+    user = await db.get(User, user_id)
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Користувача не знайдено",
+        )
+    if _is_anonymized(user):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Користувача вже знеособлено (BR-11)",
+        )
+    if (
+        _as_str(user.role) == UserRole.ADMIN.value
+        and user.is_active
+        and await _count_other_active_admins(db, user.id) == 0
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Неможливо знеособити останнього активного адміністратора",
+        )
+
+    previous_role = _as_str(user.role)
+    # Зберігаємо рядок і всі FK-зв'язки, затираючи персональні дані та пароль
+    user.email = f"anonymized-{user.id}{ANONYMIZED_EMAIL_DOMAIN}"
+    user.full_name = f"Deleted User #{user.id}"
+    user.hashed_password = hash_password(secrets.token_urlsafe(32))
+    user.is_active = False
+
+    # Зачищаємо можливі ПДн у попередніх записах журналу дій
+    logs_res = await db.execute(
+        select(AuditLog).where(
+            or_(
+                AuditLog.user_id == user.id,
+                (AuditLog.entity == "user") & (AuditLog.entity_id == user.id),
+            )
+        )
+    )
+    scrubbed_count = 0
+    for entry in logs_res.scalars().all():
+        if isinstance(entry.details, dict) and any(
+            key in entry.details for key in PII_DETAIL_KEYS
+        ):
+            cleaned = dict(entry.details)
+            for key in PII_DETAIL_KEYS:
+                if key in cleaned:
+                    cleaned[key] = "[anonymized]"
+            entry.details = cleaned
+            scrubbed_count += 1
+
+    await log_action(
+        db,
+        user_id=current_admin.id,
+        action="admin.user_anonymize",
+        entity="user",
+        entity_id=user.id,
+        details={
+            "previous_role": previous_role,
+            "scrubbed_audit_records": scrubbed_count,
+        },
+    )
+    await db.commit()
+    await db.refresh(user)
+    return UserAnonymizeResponse(
+        id=user.id,
+        email=user.email,
+        full_name=user.full_name,
+        is_active=user.is_active,
+        scrubbed_audit_records=scrubbed_count,
     )
 
 
@@ -228,6 +382,7 @@ async def get_system_stats(db: AsyncSession = Depends(get_db)):
     llm_reviews_total = (
         await db.execute(select(func.count(LLMReviewLog.id)))
     ).scalar_one()
+    audit_logs_total = (await db.execute(select(func.count(AuditLog.id)))).scalar_one()
 
     return AdminStatsResponse(
         generated_at=datetime.now(timezone.utc),
@@ -250,6 +405,7 @@ async def get_system_stats(db: AsyncSession = Depends(get_db)):
         approvals_total=approvals_total,
         dossiers_total=dossiers_total,
         llm_reviews_total=llm_reviews_total,
+        audit_logs_total=audit_logs_total,
         s3_bucket=storage_service.bucket_name,
         ollama_model=settings.OLLAMA_MODEL,
     )
@@ -260,10 +416,13 @@ async def check_storage_integrity(
     scope: Literal["all", "evidences", "documents", "dossiers"] = "all",
     limit: int = Query(default=50, ge=1, le=500),
     max_file_size_mb: int = Query(default=50, ge=1, le=500),
+    current_admin: User = Depends(require_roles(UserRole.ADMIN)),
     db: AsyncSession = Depends(get_db),
 ):
     max_bytes = max_file_size_mb * 1024 * 1024
-    targets: list[tuple[Literal["evidence", "document_version", "dossier"], int, str, str, int | None]] = []
+    targets: list[
+        tuple[Literal["evidence", "document_version", "dossier"], int, str, str, int | None]
+    ] = []
 
     if scope in {"all", "evidences"}:
         evs = (
@@ -373,6 +532,23 @@ async def check_storage_integrity(
                 )
             )
 
+    await log_action(
+        db,
+        user_id=current_admin.id,
+        action="admin.integrity_check",
+        entity="storage",
+        details={
+            "scope": scope,
+            "total_scanned": len(targets),
+            "checked_ok": counters["ok"],
+            "hash_mismatch": counters["hash_mismatch"],
+            "missing_in_s3": counters["missing_in_s3"],
+            "s3_error": counters["s3_error"],
+            "skipped_too_large": counters["skipped_too_large"],
+        },
+    )
+    await db.commit()
+
     return IntegrityCheckResponse(
         checked_at=datetime.now(timezone.utc),
         scope=scope,
@@ -411,215 +587,199 @@ async def list_admin_llm_logs(
     ]
 
 
+@router.get("/audit-log", response_model=list[AuditLogResponse])
+async def get_audit_log(
+    user_id: int | None = None,
+    action: str | None = None,
+    entity: str | None = None,
+    entity_id: int | None = None,
+    date_from: datetime | None = None,
+    date_to: datetime | None = None,
+    limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    db: AsyncSession = Depends(get_db),
+):
+    query = select(AuditLog).order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
+    if user_id is not None:
+        query = query.where(AuditLog.user_id == user_id)
+    if action is not None:
+        query = query.where(AuditLog.action == action)
+    if entity is not None:
+        query = query.where(AuditLog.entity == entity)
+    if entity_id is not None:
+        query = query.where(AuditLog.entity_id == entity_id)
+    if date_from is not None:
+        query = query.where(AuditLog.created_at >= _ensure_utc(date_from))
+    if date_to is not None:
+        query = query.where(AuditLog.created_at <= _ensure_utc(date_to))
+
+    result = await db.execute(query.offset(offset).limit(limit))
+    return result.scalars().all()
+
+
 @router.get("/export")
-async def export_metadata_backup(db: AsyncSession = Depends(get_db)):
-    users = (await db.execute(select(User).order_by(User.id))).scalars().all()
-    products = (await db.execute(select(Product).order_by(Product.id))).scalars().all()
-    checklists = (
-        await db.execute(select(Checklist).order_by(Checklist.id))
-    ).scalars().all()
-    requirements = (
-        await db.execute(select(Requirement).order_by(Requirement.id))
-    ).scalars().all()
-    protocols = (
-        await db.execute(select(TestProtocol).order_by(TestProtocol.id))
-    ).scalars().all()
-    measurements = (
-        await db.execute(select(Measurement).order_by(Measurement.id))
-    ).scalars().all()
-    evidences = (
-        await db.execute(select(Evidence).order_by(Evidence.id))
-    ).scalars().all()
-    doc_versions = (
-        await db.execute(select(DocumentVersion).order_by(DocumentVersion.id))
-    ).scalars().all()
-    approvals = (
-        await db.execute(select(Approval).order_by(Approval.id))
-    ).scalars().all()
-    dossiers = (await db.execute(select(Dossier).order_by(Dossier.id))).scalars().all()
-    llm_logs = (
-        await db.execute(select(LLMReviewLog).order_by(LLMReviewLog.id))
-    ).scalars().all()
+async def export_metadata_backup(
+    current_admin: User = Depends(require_roles(UserRole.ADMIN)),
+    db: AsyncSession = Depends(get_db),
+):
+    # Включно з users.hashed_password і audit_logs, щоб копія була придатною
+    # для повного відновлення; безпека забезпечується шифруванням Fernet (BR-12).
+    tables_data: dict[str, list[dict[str, Any]]] = {}
+    for table_name in BACKUP_TABLE_ORDER:
+        table = Base.metadata.tables[table_name]
+        rows = (await db.execute(select(table).order_by(table.c.id))).mappings().all()
+        tables_data[table_name] = [
+            {col: serialize_value(val) for col, val in row.items()} for row in rows
+        ]
 
-    exported_at = datetime.now(timezone.utc)
-    snapshot = {
-        "exported_at": exported_at.isoformat(),
-        "note": "Експорт метаданих без хешів паролів; для повного резервного копіювання використовується pg_dump",
-        "users": [
-            {
-                "id": u.id,
-                "email": u.email,
-                "full_name": u.full_name,
-                "role": _as_str(u.role),
-                "is_active": u.is_active,
-                "created_at": u.created_at.isoformat(),
-            }
-            for u in users
-        ],
-        "products": [
-            {
-                "id": p.id,
-                "serial_number": p.serial_number,
-                "name": p.name,
-                "qr_code": p.qr_code,
-                "description": p.description,
-                "created_at": p.created_at.isoformat(),
-            }
-            for p in products
-        ],
-        "checklists": [
-            {
-                "id": c.id,
-                "title": c.title,
-                "description": c.description,
-                "created_by_id": c.created_by_id,
-                "created_at": c.created_at.isoformat(),
-            }
-            for c in checklists
-        ],
-        "requirements": [
-            {
-                "id": r.id,
-                "checklist_id": r.checklist_id,
-                "code": r.code,
-                "title": r.title,
-                "description": r.description,
-                "is_mandatory": r.is_mandatory,
-            }
-            for r in requirements
-        ],
-        "test_protocols": [
-            {
-                "id": tp.id,
-                "product_id": tp.product_id,
-                "checklist_id": tp.checklist_id,
-                "executor_id": tp.executor_id,
-                "title": tp.title,
-                "conditions": tp.conditions,
-                "min_temp_c": tp.min_temp_c,
-                "max_temp_c": tp.max_temp_c,
-                "min_current_a": tp.min_current_a,
-                "max_current_a": tp.max_current_a,
-                "status": _as_str(tp.status),
-                "created_at": tp.created_at.isoformat(),
-                "updated_at": tp.updated_at.isoformat(),
-            }
-            for tp in protocols
-        ],
-        "measurements": [
-            {
-                "id": m.id,
-                "protocol_id": m.protocol_id,
-                "device_id": m.device_id,
-                "temperature_c": m.temperature_c,
-                "current_a": m.current_a,
-                "is_within_limits": m.is_within_limits,
-                "is_signed": m.is_signed,
-                "signed_by_id": m.signed_by_id,
-                "signed_at": m.signed_at.isoformat() if m.signed_at else None,
-                "measured_at": m.measured_at.isoformat(),
-            }
-            for m in measurements
-        ],
-        "evidences": [
-            {
-                "id": ev.id,
-                "client_uuid": ev.client_uuid,
-                "product_id": ev.product_id,
-                "protocol_id": ev.protocol_id,
-                "requirement_id": ev.requirement_id,
-                "replaces_evidence_id": ev.replaces_evidence_id,
-                "file_name": ev.file_name,
-                "mime_type": ev.mime_type,
-                "file_size": ev.file_size,
-                "s3_key": ev.s3_key,
-                "sha256_hash": ev.sha256_hash,
-                "status": _as_str(ev.status),
-                "uploaded_by_id": ev.uploaded_by_id,
-                "uploaded_at": ev.uploaded_at.isoformat(),
-            }
-            for ev in evidences
-        ],
-        "document_versions": [
-            {
-                "id": dv.id,
-                "protocol_id": dv.protocol_id,
-                "version_number": dv.version_number,
-                "doc_type": dv.doc_type,
-                "s3_key": dv.s3_key,
-                "sha256_hash": dv.sha256_hash,
-                "author_id": dv.author_id,
-                "status": _as_str(dv.status),
-                "created_at": dv.created_at.isoformat(),
-            }
-            for dv in doc_versions
-        ],
-        "approvals": [
-            {
-                "id": ap.id,
-                "document_version_id": ap.document_version_id,
-                "evidence_id": ap.evidence_id,
-                "reviewer_id": ap.reviewer_id,
-                "decision": _as_str(ap.decision),
-                "comment": ap.comment,
-                "created_at": ap.created_at.isoformat(),
-            }
-            for ap in approvals
-        ],
-        "dossiers": [
-            {
-                "id": d.id,
-                "product_id": d.product_id,
-                "checklist_id": d.checklist_id,
-                "generated_by_id": d.generated_by_id,
-                "coverage_percent": d.coverage_percent,
-                "s3_key": d.s3_key,
-                "sha256_hash": d.sha256_hash,
-                "created_at": d.created_at.isoformat(),
-            }
-            for d in dossiers
-        ],
-        "llm_review_logs": [
-            {
-                "id": log.id,
-                "protocol_id": log.protocol_id,
-                "checklist_id": log.checklist_id,
-                "requested_by_id": log.requested_by_id,
-                "model_name": log.model_name,
-                "prompt_text": log.prompt_text,
-                "response_json": log.response_json,
-                "created_at": log.created_at.isoformat(),
-            }
-            for log in llm_logs
-        ],
-    }
-
-    manifest = {
-        "exported_at": exported_at.isoformat(),
-        "counts": {k: len(v) for k, v in snapshot.items() if isinstance(v, list)},
-    }
-
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, mode="w", compression=zipfile.ZIP_DEFLATED) as zf:
-        zf.writestr(
-            "manifest.json",
-            json.dumps(manifest, ensure_ascii=False, indent=2).encode("utf-8"),
+    try:
+        encrypted_bytes, sha256_encrypted, sha256_plain = build_encrypted_backup(
+            tables_data, settings.BACKUP_ENCRYPTION_KEY
         )
-        zf.writestr(
-            "db_snapshot.json",
-            json.dumps(snapshot, ensure_ascii=False, indent=2).encode("utf-8"),
-        )
+    except RuntimeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=str(exc),
+        ) from exc
 
-    zip_bytes = buf.getvalue()
-    sha256_hash = storage_service.compute_sha256(zip_bytes)
-    timestamp = exported_at.strftime("%Y%m%d_%H%M%S")
-    filename = quote(f"proofbase_metadata_backup_{timestamp}.zip")
+    await log_action(
+        db,
+        user_id=current_admin.id,
+        action="backup.export",
+        entity="backup",
+        details={
+            "sha256_encrypted": sha256_encrypted,
+            "sha256_plain": sha256_plain,
+            "counts": {name: len(rows) for name, rows in tables_data.items()},
+        },
+    )
+    await db.commit()
 
+    timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+    filename = quote(f"proofbase_metadata_backup_{timestamp}.zip.enc")
     return Response(
-        content=zip_bytes,
-        media_type="application/zip",
+        content=encrypted_bytes,
+        media_type="application/octet-stream",
         headers={
             "Content-Disposition": f"attachment; filename*=UTF-8''{filename}",
-            "X-Backup-SHA256": sha256_hash,
+            "X-Backup-Encrypted": "fernet",
+            "X-Backup-SHA256": sha256_encrypted,
+            "X-Backup-Plain-SHA256": sha256_plain,
         },
+    )
+
+
+@router.post("/import", response_model=BackupImportResponse)
+async def import_metadata_backup(
+    file: UploadFile = File(...),
+    current_admin: User = Depends(require_roles(UserRole.ADMIN)),
+    db: AsyncSession = Depends(get_db),
+):
+    chunks: list[bytes] = []
+    total = 0
+    while chunk := await file.read(1024 * 1024):
+        total += len(chunk)
+        if total > MAX_BACKUP_SIZE_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail="Файл резервної копії перевищує ліміт 50 МБ",
+            )
+        chunks.append(chunk)
+    encrypted_bytes = b"".join(chunks)
+    if not encrypted_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Файл резервної копії порожній",
+        )
+
+    try:
+        tables_data, plain_sha256 = parse_encrypted_backup(
+            encrypted_bytes, settings.BACKUP_ENCRYPTION_KEY
+        )
+    except RuntimeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=str(exc),
+        ) from exc
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+
+    actor_id = current_admin.id
+    restored_counts: dict[str, int] = {}
+
+    try:
+        await db.execute(
+            text(
+                f"TRUNCATE TABLE {', '.join(reversed(BACKUP_TABLE_ORDER))} "
+                "RESTART IDENTITY CASCADE"
+            )
+        )
+
+        # Двофазна вставка для самопосилання evidences.replaces_evidence_id
+        pending_replacements: list[tuple[int, int]] = []
+        for table_name in BACKUP_TABLE_ORDER:
+            table = Base.metadata.tables[table_name]
+            raw_rows = tables_data.get(table_name, [])
+            parsed_rows = [deserialize_row(table, row) for row in raw_rows]
+
+            if table_name == "evidences":
+                for row in parsed_rows:
+                    rep_id = row.get("replaces_evidence_id")
+                    if rep_id is not None:
+                        pending_replacements.append((row["id"], rep_id))
+                        row["replaces_evidence_id"] = None
+
+            if parsed_rows:
+                await db.execute(table.insert(), parsed_rows)
+            restored_counts[table_name] = len(parsed_rows)
+
+        if pending_replacements:
+            ev_table = Base.metadata.tables["evidences"]
+            for ev_id, rep_id in pending_replacements:
+                await db.execute(
+                    ev_table.update()
+                    .where(ev_table.c.id == ev_id)
+                    .values(replaces_evidence_id=rep_id)
+                )
+
+        # Синхронізація лічильників автоінкременту PostgreSQL перед записом у журнал
+        for table_name in BACKUP_TABLE_ORDER:
+            await db.execute(
+                text(
+                    "SELECT setval("
+                    f"pg_get_serial_sequence('{table_name}', 'id'), "
+                    f"COALESCE((SELECT MAX(id) FROM {table_name}), 1), "
+                    f"(SELECT MAX(id) IS NOT NULL FROM {table_name})"
+                    ")"
+                )
+            )
+
+        actor_exists = (await db.get(User, actor_id)) is not None
+        await log_action(
+            db,
+            user_id=actor_id if actor_exists else None,
+            action="backup.import",
+            entity="backup",
+            details={
+                "plain_sha256": plain_sha256,
+                "restored_counts": restored_counts,
+                "actor_id_missing_in_snapshot": not actor_exists,
+            },
+        )
+        await db.commit()
+    except Exception as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Помилка відновлення з резервної копії (транзакцію відкочено): {exc}",
+        ) from exc
+
+    return BackupImportResponse(
+        status="restored",
+        plain_sha256=plain_sha256,
+        restored_counts=restored_counts,
+        restored_at=datetime.now(timezone.utc),
     )

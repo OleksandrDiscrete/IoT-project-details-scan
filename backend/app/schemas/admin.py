@@ -1,7 +1,7 @@
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.user import UserRole
 
@@ -47,6 +47,7 @@ class AdminStatsResponse(BaseModel):
     approvals_total: int
     dossiers_total: int
     llm_reviews_total: int
+    audit_logs_total: int = 0
     s3_bucket: str
     ollama_model: str
 
@@ -82,3 +83,30 @@ class AdminLLMLogSummary(BaseModel):
     prompt_length: int
     response_length: int
     created_at: datetime
+
+
+class AuditLogResponse(BaseModel):
+    id: int
+    user_id: int | None
+    action: str
+    entity: str
+    entity_id: int | None
+    details: dict[str, Any]
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class UserAnonymizeResponse(BaseModel):
+    id: int
+    email: str
+    full_name: str
+    is_active: bool
+    scrubbed_audit_records: int
+
+
+class BackupImportResponse(BaseModel):
+    status: str
+    plain_sha256: str
+    restored_counts: dict[str, int]
+    restored_at: datetime

@@ -3,6 +3,9 @@ import io
 import json
 import zipfile
 from datetime import datetime, timezone
+from enum import Enum
+from pathlib import Path
+from typing import Any
 from urllib.parse import quote
 from uuid import uuid4
 
@@ -14,22 +17,27 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.documents import compute_protocol_coverage
 from app.core.database import get_db
-from app.core.deps import get_current_user
+from app.core.deps import require_roles
 from app.models.document import Approval, DocumentVersion, Dossier, LLMReviewLog
 from app.models.product import Checklist, Product
-from app.models.protocol import Evidence, Measurement, TestProtocol
-from app.models.user import User
+from app.models.protocol import Evidence, EvidenceStatus, Measurement, TestProtocol
+from app.models.user import User, UserRole
 from app.schemas.audit import (
     DossierCreate,
     DossierResponse,
     LLMReviewRequest,
     LLMReviewResponse,
 )
+from app.services.audit_log import log_action
 from app.services.ollama import build_audit_prompt, run_ollama_review
 from app.services.storage import storage_service
 
 dossiers_router = APIRouter(prefix="/dossiers", tags=["Dossiers"])
 llm_router = APIRouter(prefix="/llm-reviews", tags=["LLM Review (Ollama)"])
+
+
+def _as_str(value: Any) -> str:
+    return value.value if isinstance(value, Enum) else str(value)
 
 
 def _to_llm_response(log: LLMReviewLog) -> LLMReviewResponse:
@@ -68,7 +76,7 @@ def _format_range(low: float | None, high: float | None, unit: str) -> str:
 )
 async def generate_dossier(
     payload: DossierCreate,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_roles(UserRole.MANAGER, UserRole.ADMIN)),
     db: AsyncSession = Depends(get_db),
 ):
     protocol = await db.get(TestProtocol, payload.protocol_id)
@@ -94,22 +102,71 @@ async def generate_dossier(
         .where(Evidence.protocol_id == protocol.id)
         .order_by(Evidence.id)
     )
-    evidences = evidences_res.scalars().all()
+    all_evidences = evidences_res.scalars().all()
     superseded_ids = {
         ev.replaces_evidence_id
-        for ev in evidences
+        for ev in all_evidences
         if ev.replaces_evidence_id is not None
     }
+    approved_evidences = [
+        ev
+        for ev in all_evidences
+        if ev.id not in superseded_ids
+        and _as_str(ev.status) == EvidenceStatus.APPROVED.value
+    ]
 
     docs_res = await db.execute(
         select(DocumentVersion)
         .where(DocumentVersion.protocol_id == protocol.id)
         .order_by(DocumentVersion.doc_type, DocumentVersion.version_number)
     )
-    doc_versions = docs_res.scalars().all()
+    all_doc_versions = docs_res.scalars().all()
+    approved_docs = [
+        doc for doc in all_doc_versions if _as_str(doc.status) == "approved"
+    ]
 
-    ev_ids = [ev.id for ev in evidences]
-    doc_ids = [doc.id for doc in doc_versions]
+    # BR-9: не формуємо досьє без жодного схваленого доказу чи погодженого документа
+    if not approved_evidences and not approved_docs:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "Неможливо сформувати досьє: протокол не має жодного схваленого "
+                "доказу або погодженої версії документа (BR-9)"
+            ),
+        )
+
+    excluded_unapproved = {
+        "evidences_pending": sum(
+            1
+            for ev in all_evidences
+            if ev.id not in superseded_ids
+            and _as_str(ev.status) == EvidenceStatus.PENDING.value
+        ),
+        "evidences_rejected": sum(
+            1
+            for ev in all_evidences
+            if ev.id not in superseded_ids
+            and _as_str(ev.status) == EvidenceStatus.REJECTED.value
+        ),
+        "evidences_superseded": sum(
+            1 for ev in all_evidences if ev.id in superseded_ids
+        ),
+        "documents_pending": sum(
+            1 for d in all_doc_versions if _as_str(d.status) == "pending"
+        ),
+        "documents_rejected": sum(
+            1 for d in all_doc_versions if _as_str(d.status) == "rejected"
+        ),
+        "documents_returned": sum(
+            1 for d in all_doc_versions if _as_str(d.status) == "returned"
+        ),
+        "documents_superseded": sum(
+            1 for d in all_doc_versions if _as_str(d.status) == "superseded"
+        ),
+    }
+
+    ev_ids = [ev.id for ev in approved_evidences]
+    doc_ids = [doc.id for doc in approved_docs]
     approvals: list[Approval] = []
     approval_filters = []
     if ev_ids:
@@ -126,6 +183,8 @@ async def generate_dossier(
     manifest = {
         "generated_at": generated_at.isoformat(),
         "generated_by_id": current_user.id,
+        "br9_filter": "approved_only",
+        "excluded_unapproved": excluded_unapproved,
         "product": {
             "id": product.id,
             "serial_number": product.serial_number,
@@ -139,7 +198,7 @@ async def generate_dossier(
         "protocol": {
             "id": protocol.id,
             "title": protocol.title,
-            "status": protocol.status,
+            "status": _as_str(protocol.status),
             "conditions": protocol.conditions,
             "limits": {
                 "min_temp_c": protocol.min_temp_c,
@@ -169,30 +228,30 @@ async def generate_dossier(
                 "client_uuid": ev.client_uuid,
                 "requirement_id": ev.requirement_id,
                 "replaces_evidence_id": ev.replaces_evidence_id,
-                "is_superseded": ev.id in superseded_ids,
+                "is_superseded": False,
                 "file_name": ev.file_name,
                 "mime_type": ev.mime_type,
                 "file_size": ev.file_size,
                 "s3_key": ev.s3_key,
                 "sha256_hash": ev.sha256_hash,
-                "status": ev.status,
+                "status": _as_str(ev.status),
                 "uploaded_by_id": ev.uploaded_by_id,
                 "uploaded_at": ev.uploaded_at.isoformat(),
             }
-            for ev in evidences
+            for ev in approved_evidences
         ],
         "document_versions": [
             {
                 "id": doc.id,
-                "doc_type": doc.doc_type,
+                "doc_type": _as_str(doc.doc_type),
                 "version_number": doc.version_number,
                 "s3_key": doc.s3_key,
                 "sha256_hash": doc.sha256_hash,
                 "author_id": doc.author_id,
-                "status": doc.status,
+                "status": _as_str(doc.status),
                 "created_at": doc.created_at.isoformat(),
             }
-            for doc in doc_versions
+            for doc in approved_docs
         ],
         "approvals": [
             {
@@ -200,7 +259,7 @@ async def generate_dossier(
                 "document_version_id": ap.document_version_id,
                 "evidence_id": ap.evidence_id,
                 "reviewer_id": ap.reviewer_id,
-                "decision": ap.decision,
+                "decision": _as_str(ap.decision),
                 "comment": ap.comment,
                 "created_at": ap.created_at.isoformat(),
             }
@@ -209,18 +268,19 @@ async def generate_dossier(
     }
 
     summary_lines = [
-        "ProofBase — Підсумкове досьє аудиту",
+        "ProofBase — Підсумкове досьє аудиту (BR-9: лише погоджені матеріали)",
         f"Дата формування (UTC): {generated_at.isoformat()}",
         f"Виріб: {product.name} ({product.serial_number}, QR: {product.qr_code})",
         f"Чекліст: {checklist.title}",
-        f"Протокол #{protocol.id}: {protocol.title} (статус: {protocol.status})",
+        f"Протокол #{protocol.id}: {protocol.title} (статус: {_as_str(protocol.status)})",
         f"Покриття обов'язкових вимог: {coverage.coverage_percent}%",
         f"Загальне покриття вимог: {coverage.total_coverage_percent}%",
         f"Відсутні обов'язкові вимоги: {', '.join(coverage.missing_mandatory_codes) or 'немає'}",
         f"Кількість вимірювань ESP32: {len(measurements)}",
-        f"Кількість доказів (разом із замінами): {len(evidences)}",
-        f"Кількість ревізій документів: {len(doc_versions)}",
-        f"Кількість рішень погодження: {len(approvals)}",
+        f"Включено схвалених доказів: {len(approved_evidences)}",
+        f"Включено погоджених версій документів: {len(approved_docs)}",
+        f"Включено рішень погодження: {len(approvals)}",
+        f"Виключено непогоджених/замінених матеріалів: {json.dumps(excluded_unapproved, ensure_ascii=False)}",
     ]
 
     zip_buffer = io.BytesIO()
@@ -232,8 +292,7 @@ async def generate_dossier(
         zf.writestr("summary.txt", "\n".join(summary_lines).encode("utf-8"))
 
         if payload.include_files:
-            active_evidences = [ev for ev in evidences if ev.id not in superseded_ids]
-            for ev in active_evidences:
+            for ev in approved_evidences:
                 try:
                     file_bytes = await asyncio.to_thread(
                         storage_service.download_bytes, ev.s3_key
@@ -250,7 +309,31 @@ async def generate_dossier(
                         status_code=status.HTTP_409_CONFLICT,
                         detail=f"Порушення цілісності доказу #{ev.id}: SHA-256 не збігається (BR-2)",
                     )
-                zf.writestr(f"evidences/{ev.id}_{ev.file_name}", file_bytes)
+                safe_name = Path(ev.file_name or f"evidence_{ev.id}.bin").name
+                zf.writestr(f"evidences/{ev.id}_{safe_name}", file_bytes)
+
+            for doc in approved_docs:
+                try:
+                    doc_bytes = await asyncio.to_thread(
+                        storage_service.download_bytes, doc.s3_key
+                    )
+                except (ClientError, BotoCoreError) as exc:
+                    raise HTTPException(
+                        status_code=status.HTTP_502_BAD_GATEWAY,
+                        detail=f"Помилка читання документа #{doc.id} із S3: {exc}",
+                    ) from exc
+
+                actual_hash = storage_service.compute_sha256(doc_bytes)
+                if actual_hash != doc.sha256_hash:
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail=f"Порушення цілісності документа #{doc.id}: SHA-256 не збігається (BR-2)",
+                    )
+                doc_name = Path(doc.s3_key).name
+                zf.writestr(
+                    f"documents/{_as_str(doc.doc_type)}_v{doc.version_number}_{doc_name}",
+                    doc_bytes,
+                )
 
     zip_bytes = zip_buffer.getvalue()
     sha256_hash = storage_service.compute_sha256(zip_bytes)
@@ -278,6 +361,22 @@ async def generate_dossier(
         sha256_hash=sha256_hash,
     )
     db.add(dossier)
+    await db.flush()
+    await log_action(
+        db,
+        user_id=current_user.id,
+        action="dossier.generate",
+        entity="dossier",
+        entity_id=dossier.id,
+        details={
+            "protocol_id": protocol.id,
+            "include_files": payload.include_files,
+            "approved_evidences": len(approved_evidences),
+            "approved_documents": len(approved_docs),
+            "coverage_percent": coverage.coverage_percent,
+            "sha256_hash": sha256_hash,
+        },
+    )
     await db.commit()
     await db.refresh(dossier)
     return dossier
@@ -287,7 +386,9 @@ async def generate_dossier(
 async def list_dossiers(
     product_id: int | None = None,
     checklist_id: int | None = None,
-    _: User = Depends(get_current_user),
+    _: User = Depends(
+        require_roles(UserRole.REVIEWER, UserRole.MANAGER, UserRole.ADMIN)
+    ),
     db: AsyncSession = Depends(get_db),
 ):
     query = select(Dossier).order_by(Dossier.id)
@@ -302,7 +403,9 @@ async def list_dossiers(
 @dossiers_router.get("/{dossier_id}/download")
 async def download_dossier(
     dossier_id: int,
-    _: User = Depends(get_current_user),
+    _: User = Depends(
+        require_roles(UserRole.REVIEWER, UserRole.MANAGER, UserRole.ADMIN)
+    ),
     db: AsyncSession = Depends(get_db),
 ):
     dossier = await db.get(Dossier, dossier_id)
@@ -343,7 +446,7 @@ async def download_dossier(
 )
 async def create_llm_review(
     payload: LLMReviewRequest,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_roles(UserRole.MANAGER, UserRole.ADMIN)),
     db: AsyncSession = Depends(get_db),
 ):
     protocol = await db.get(TestProtocol, payload.protocol_id)
@@ -389,7 +492,7 @@ async def create_llm_review(
         "protocol": {
             "id": protocol.id,
             "title": protocol.title,
-            "status": protocol.status,
+            "status": _as_str(protocol.status),
             "conditions": protocol.conditions,
             "limits": {
                 "min_temp_c": protocol.min_temp_c,
@@ -453,6 +556,15 @@ async def create_llm_review(
         response_json=response_json,
     )
     db.add(log)
+    await db.flush()
+    await log_action(
+        db,
+        user_id=current_user.id,
+        action="llm_review.create",
+        entity="llm_review_log",
+        entity_id=log.id,
+        details={"protocol_id": protocol.id, "model_name": model_name},
+    )
     await db.commit()
     await db.refresh(log)
     return _to_llm_response(log)
@@ -461,7 +573,9 @@ async def create_llm_review(
 @llm_router.get("/", response_model=list[LLMReviewResponse])
 async def list_llm_reviews(
     protocol_id: int | None = None,
-    _: User = Depends(get_current_user),
+    _: User = Depends(
+        require_roles(UserRole.REVIEWER, UserRole.MANAGER, UserRole.ADMIN)
+    ),
     db: AsyncSession = Depends(get_db),
 ):
     query = select(LLMReviewLog).order_by(LLMReviewLog.id.desc())

@@ -1,5 +1,8 @@
 from datetime import datetime
+from typing import Any
+
 from pydantic import BaseModel, ConfigDict, Field
+
 from app.models.user import UserRole
 
 
@@ -19,3 +22,15 @@ class UserResponse(BaseModel):
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class UserSelfUpdate(BaseModel):
+    full_name: str | None = Field(default=None, min_length=2, max_length=255)
+    email: str | None = Field(default=None, min_length=3, max_length=255)
+
+
+class UserDataExportResponse(BaseModel):
+    exported_at: datetime
+    user: UserResponse
+    relations: dict[str, list[dict[str, Any]]]
+    audit_log: list[dict[str, Any]]
