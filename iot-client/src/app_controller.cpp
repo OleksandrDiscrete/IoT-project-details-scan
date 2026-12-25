@@ -1,4 +1,6 @@
 #include "app_controller.hpp"
+#include <memory>
+#include <new>
 
 #include <algorithm>
 #include <cctype>
@@ -82,7 +84,7 @@ uint32_t AppController::nowMs() {
 void AppController::init() {
     g_app = this;
     mutex_ = xSemaphoreCreateMutex();
-    netQueue_ = xQueueCreate(16, sizeof(NetCommand));
+    netQueue_ = xQueueCreate(16, sizeof(NetCommand*));
 
     store_.initNvs();
     store_.load(cfg_);
@@ -145,13 +147,19 @@ void AppController::handleWifiEvent(int32_t eventId, bool isIpEvent) {
 }
 
 void AppController::enqueueNetCmd(const NetCommand& cmd) {
-    if (netQueue_) {
-        if (xQueueSend(netQueue_, &cmd, pdMS_TO_TICKS(50)) != pdTRUE) {
-            ESP_LOGW(TAG, "Network command queue full, dropping cmd=%u",
-                     static_cast<unsigned>(cmd.type));
-        }
+    if (!netQueue_) return;
+    NetCommand* copy = new (std::nothrow) NetCommand(cmd);
+    if (!copy) {
+        ESP_LOGE(TAG, "Out of memory allocating NetCommand");
+        return;
+    }
+    if (xQueueSend(netQueue_, &copy, pdMS_TO_TICKS(50)) != pdTRUE) {
+        delete copy;
+        ESP_LOGW(TAG, "Network command queue full, dropping cmd=%u",
+                 static_cast<unsigned>(cmd.type));
     }
 }
+
 
 void AppController::applyWifiConfigAndConnect() {
     DeviceConfig cfgCopy;
@@ -805,10 +813,12 @@ void AppController::networkTaskLoop() {
             applyWifiConfigAndConnect();
         }
 
-        NetCommand cmd;
-        if (xQueueReceive(netQueue_, &cmd, pdMS_TO_TICKS(250)) == pdTRUE) {
-            processNetCommand(cmd);
+        NetCommand* cmd = nullptr;
+        if (xQueueReceive(netQueue_, &cmd, pdMS_TO_TICKS(250)) == pdTRUE && cmd) {
+            std::unique_ptr<NetCommand> guard(cmd);
+            processNetCommand(*cmd);
         }
+
 
         if (wifiConnected_ && t - lastSignRetryMs >= 5000) {
             lastSignRetryMs = t;

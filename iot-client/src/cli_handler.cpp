@@ -21,15 +21,15 @@ static void cliTaskEntry(void* arg) {
 
         for (int i = 0; i < len; ++i) {
             char c = static_cast<char>(buf[i]);
-            if (c == '\r') continue;
-            if (c == '\n') {
-                if (!line.empty()) {
-                    app->executeCommand(line);
-                    line.clear();
-                }
-            } else if (line.size() < 256) {
-                line.push_back(c);
+            if (c == '\r' || c == '\n') {
+            if (!line.empty()) {
+                app->executeCommand(line);
+                line.clear();
             }
+        } else if (line.size() < 256) {
+            line.push_back(c);
+        }
+
         }
     }
 }
