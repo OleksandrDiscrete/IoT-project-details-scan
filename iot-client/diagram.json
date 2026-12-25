@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "author": "ProofBase Lab 4",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "wokwi-esp32-devkit-v1", "id": "esp", "top": 0, "left": 0, "attrs": {} },
+    { "type": "wokwi-potentiometer", "id": "potTemp", "top": -115, "left": -160, "attrs": { "value": "350" } },
+    { "type": "wokwi-potentiometer", "id": "potCurr", "top": 15, "left": -160, "attrs": { "value": "350" } },
+    { "type": "wokwi-pushbutton", "id": "btnSign", "top": 145, "left": -150, "attrs": { "color": "blue", "label": "SIGN" } },
+    { "type": "wokwi-led", "id": "ledGreen", "top": -80, "left": 185, "attrs": { "color": "green" } },
+    { "type": "wokwi-resistor", "id": "rGreen", "top": -25, "left": 155, "attrs": { "value": "220" } },
+    { "type": "wokwi-led", "id": "ledRed", "top": 10, "left": 185, "attrs": { "color": "red" } },
+    { "type": "wokwi-resistor", "id": "rRed", "top": 65, "left": 155, "attrs": { "value": "220" } },
+    { "type": "wokwi-led", "id": "ledBlue", "top": 100, "left": 185, "attrs": { "color": "blue" } },
+    { "type": "wokwi-resistor", "id": "rBlue", "top": 155, "left": 155, "attrs": { "value": "220" } }
+  ],
+  "connections": [
+    [ "potTemp:VCC", "esp:3V3", "red", [] ],
+    [ "potTemp:GND", "esp:GND.1", "black", [] ],
+    [ "potTemp:SIG", "esp:D34", "orange", [] ],
+    [ "potCurr:VCC", "esp:3V3", "red", [] ],
+    [ "potCurr:GND", "esp:GND.1", "black", [] ],
+    [ "potCurr:SIG", "esp:D35", "yellow", [] ],
+    [ "btnSign:1.l", "esp:D32", "blue", [] ],
+    [ "btnSign:2.l", "esp:GND.1", "black", [] ],
+    [ "esp:D26", "rGreen:1", "green", [] ],
+    [ "rGreen:2", "ledGreen:A", "green", [] ],
+    [ "ledGreen:C", "esp:GND.2", "black", [] ],
+    [ "esp:D27", "rRed:1", "red", [] ],
+    [ "rRed:2", "ledRed:A", "red", [] ],
+    [ "ledRed:C", "esp:GND.2", "black", [] ],
+    [ "esp:D25", "rBlue:1", "blue", [] ],
+    [ "rBlue:2", "ledBlue:A", "blue", [] ],
+    [ "ledBlue:C", "esp:GND.2", "black", [] ]
+  ]
+}

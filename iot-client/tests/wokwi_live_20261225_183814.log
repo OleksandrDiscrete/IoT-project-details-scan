@@ -1,0 +1,10 @@
+18:38:14.104 [INIT  ] Лог сесії записується у: D:\KHURE\ARC\IoT-project\iot-client\tests\wokwi_live_20261225_183814.log
+18:38:14.147 [API   ] POST /api/v1/auth/login -> HTTP 422: {'detail': [{'type': 'missing', 'loc': ['body', 'username'], 'msg': 'Field required', 'input': None}, {'type': 'missing', 'loc': ['body', 'password'], 'msg': 'F
+18:38:14.251 [API   ] POST /api/v1/auth/login -> HTTP 200 (ok)
+18:38:14.251 [API   ] JWT отримано для ulya@proofbase.ua
+18:38:14.271 [API   ] GET /api/v1/protocols/ -> HTTP 200 (len=3)
+18:38:14.277 [API   ] GET /api/v1/products/ -> HTTP 200 (len=1)
+18:38:14.277 [INIT  ] Відкритий proto=#3 | Заблокований proto=#2 | QR=QR-PB-0001
+18:38:14.278 [INIT  ] Підключення до rfc2217://localhost:4000 ...
+18:38:18.354 [ERROR ] Не вдалося підключитися до rfc2217://localhost:4000: Could not open port rfc2217://localhost:4000: [WinError 10061] Подключение не установлено, т.к. конечный компьютер отверг запрос на подключение
+Перевір, що у wokwi.toml додано `rfc2217ServerPort = 4000`, а симулятор Wokwi зараз запущено (не на паузі).

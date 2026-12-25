@@ -1,0 +1,16 @@
+name: ProofBase Hardware Smoke
+version: 1
+steps:
+  - wait-serial: "=== ProofBase IoT CLI"
+  - wait-serial: "Wi-Fi connected with IP"
+  - wait-serial: "SMP:"
+  - set-control:
+      part-id: btnSign
+      control: pressed
+      value: 1
+  - delay: 300ms
+  - set-control:
+      part-id: btnSign
+      control: pressed
+      value: 0
+  - wait-serial: "GPIO32"

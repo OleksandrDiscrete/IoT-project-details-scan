@@ -1,0 +1,27 @@
+idf_component_register(
+    SRCS
+        "main.cpp"
+        "app_controller.cpp"
+        "config_store.cpp"
+        "sensor_hal.cpp"
+        "math_processor.cpp"
+        "offline_queue.cpp"
+        "api_client.cpp"
+        "ble_service.cpp"
+        "cli_handler.cpp"
+    INCLUDE_DIRS "."
+    REQUIRES
+        nvs_flash
+        spiffs
+        esp_wifi
+        esp_event
+        esp_netif
+        esp_http_client
+        esp-tls
+        mbedtls
+        bt
+        driver
+        esp_adc
+        lwip
+        esp_timer
+)
