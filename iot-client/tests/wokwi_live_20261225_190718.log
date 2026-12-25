@@ -1,0 +1,72 @@
+19:07:18.023 [INIT  ] Лог сесії записується у: D:\KHURE\ARC\IoT-project\iot-client\tests\wokwi_live_20261225_190718.log
+19:07:18.077 [API   ] POST /api/v1/auth/login -> HTTP 422: {'detail': [{'type': 'missing', 'loc': ['body', 'username'], 'msg': 'Field required', 'input': None}, {'type': 'missing', 'loc': ['body', 'password'], 'msg': 'F
+19:07:18.153 [API   ] POST /api/v1/auth/login -> HTTP 200 (ok)
+19:07:18.154 [API   ] JWT отримано для ulya@proofbase.ua
+19:07:18.185 [API   ] GET /api/v1/protocols/ -> HTTP 200 (len=3)
+19:07:18.211 [API   ] GET /api/v1/products/ -> HTTP 200 (len=1)
+19:07:18.211 [INIT  ] Відкритий proto=#3 | Заблокований proto=#2 | QR=QR-PB-0001
+19:07:18.211 [INIT  ] Підключення до rfc2217://localhost:4000 ...
+19:07:18.896 [TEST  ] ===== T01_boot_status_ntp: Перевірка старту, Wi-Fi та NTP UTC =====
+19:07:18.896 [CMD >>] status
+19:07:26.901 [FAIL  ] T01_boot_status_ntp (8.0s): Таймаут 8с в очікуванні /--- ProofBase IoT Client/. Останні рядки: 
+19:07:26.901 [TEST  ] ===== T02_deactivated_403: Вхід під деактивованим акаунтом -> HTTP 403 =====
+19:07:26.901 [LIVE  ] Перемикаємо емулятор на деактивований engineer@proofbase.ua...
+19:07:26.901 [CMD >>] set url http://host.wokwi.internal:8000
+19:07:32.931 [FAIL  ] T02_deactivated_403 (6.0s): Таймаут 6с в очікуванні /(Saved to NVS:\s*url\b|Safety limit|must be in)/. Останні рядки: 
+19:07:32.931 [TEST  ] ===== T03_login_and_limits: Активний JWT-вхід і допуски протоколу =====
+19:07:32.931 [LIVE  ] Логінимося під ulya@proofbase.ua і підтягуємо допуски протоколу #3...
+19:07:32.931 [CMD >>] set url http://host.wokwi.internal:8000
+19:07:38.948 [FAIL  ] T03_login_and_limits (6.0s): Таймаут 6с в очікуванні /(Saved to NVS:\s*url\b|Safety limit|must be in)/. Останні рядки: 
+19:07:38.948 [TEST  ] ===== T04_math_and_energy: Математика P/E та скидання лічильника енергії =====
+19:07:38.948 [CMD >>] status
+19:07:46.981 [FAIL  ] T04_math_and_energy (8.0s): Таймаут 8с в очікуванні /--- ProofBase IoT Client/. Останні рядки: 
+19:07:46.981 [TEST  ] ===== T05_qr_lookup: Пошук виробу за QR-кодом =====
+19:07:46.981 [CMD >>] qr QR-PB-0001
+19:08:01.989 [FAIL  ] T05_qr_lookup (15.0s): Таймаут 15с в очікуванні /(QR Product|Product #|HTTP \d+)/. Останні рядки: 
+19:08:01.989 [TEST  ] ===== T06_live_upload: Відправка телеметрії та збереження в БД =====
+19:08:02.099 [API   ] GET /api/v1/protocols/3/measurements -> HTTP 200 (len=33)
+19:08:02.099 [CMD >>] send
+19:08:17.362 [FAIL  ] T06_live_upload (15.4s): Умова не виконана за 15с: збільшення кількості вимірювань у БД після send
+19:08:17.362 [TEST  ] ===== T07_sign_br3: Серверний підпис (BR-3) + синій LED =====
+19:08:17.381 [API   ] GET /api/v1/protocols/3/measurements -> HTTP 200 (len=33)
+19:08:17.381 [CMD >>] send
+19:08:32.630 [FAIL  ] T07_sign_br3 (15.3s): Умова не виконана за 15с: поява свіжого вимірювання перед підписом
+19:08:32.630 [TEST  ] ===== T08_alarm_recovery: Локальні межі: ALARM (червоний LED) -> NORMAL =====
+19:08:38.655 [FAIL  ] T08_alarm_recovery (6.0s): Очікувалися 1 рядків SMP за 6с, отримано 0
+19:08:38.655 [TEST  ] ===== T09_auto_sim: Автопрофіль нагріву/охолодження sim=1 =====
+19:08:38.655 [LIVE  ] Вмикаємо автопрофіль нагріву/охолодження sim=1 наживу...
+19:08:38.655 [CMD >>] set sim 1
+19:08:44.675 [FAIL  ] T09_auto_sim (6.0s): Таймаут 6с в очікуванні /(Saved to NVS:\s*sim\b|Safety limit|must be in)/. Останні рядки: 
+19:08:44.675 [TEST  ] ===== T10_safety_and_test: Обмеження <=24 В DC + 3-цикловий тест =====
+19:08:44.675 [LIVE  ] Перевіряємо блокування небезпечної напруги v_nom=30 В...
+19:08:44.675 [CMD >>] set v_nom 30
+19:08:50.706 [FAIL  ] T10_safety_and_test (6.0s): Таймаут 6с в очікуванні /(Saved to NVS:\s*v_nom\b|Safety limit|must be in)/. Останні рядки: 
+19:08:50.706 [TEST  ] ===== T11_locked_409: Захист заблокованого протоколу -> HTTP 409 =====
+19:08:50.706 [LIVE  ] Перемикаємося на заблокований протокол #2 (очікуємо HTTP 409)...
+19:08:50.706 [CMD >>] set proto 2
+19:08:56.729 [FAIL  ] T11_locked_409 (6.0s): Таймаут 6с в очікуванні /(Saved to NVS:\s*proto\b|Safety limit|must be in)/. Останні рядки: 
+19:08:56.732 [TEST  ] ===== T12_offline_queue: Офлайн-черга SPIFFS + flush у БД =====
+19:08:56.732 [CMD >>] qclear
+19:08:56.736 [CMD >>] status
+19:09:04.744 [FAIL  ] T12_offline_queue (8.0s): Таймаут 8с в очікуванні /--- ProofBase IoT Client/. Останні рядки: 
+19:09:04.744 [TEST  ] ===== T13_nvs_reboot: Збереження NVS після reboot =====
+19:09:04.744 [CMD >>] set test_cycles 4
+19:09:10.772 [FAIL  ] T13_nvs_reboot (6.0s): Таймаут 6с в очікуванні /(Saved to NVS:\s*test_cycles\b|Safety limit|must be in)/. Останні рядки: 
+19:09:10.772 [CLEAN ] Повертаємо стандартні налаштування ESP32...
+19:09:10.772 [CMD >>] set url http://host.wokwi.internal:8000
+19:09:17.100 [REPORT] ================ ПІДСУМОК ================
+19:09:17.100 [REPORT]   FAIL  T01_boot_status_ntp     Таймаут 8с в очікуванні /--- ProofBase IoT Client/. Останні рядки: 
+19:09:17.100 [REPORT]   FAIL  T02_deactivated_403     Таймаут 6с в очікуванні /(Saved to NVS:\s*url\b|Safety limit|must be in)/. Останні рядки: 
+19:09:17.100 [REPORT]   FAIL  T03_login_and_limits    Таймаут 6с в очікуванні /(Saved to NVS:\s*url\b|Safety limit|must be in)/. Останні рядки: 
+19:09:17.100 [REPORT]   FAIL  T04_math_and_energy     Таймаут 8с в очікуванні /--- ProofBase IoT Client/. Останні рядки: 
+19:09:17.100 [REPORT]   FAIL  T05_qr_lookup           Таймаут 15с в очікуванні /(QR Product|Product #|HTTP \d+)/. Останні рядки: 
+19:09:17.100 [REPORT]   FAIL  T06_live_upload         Умова не виконана за 15с: збільшення кількості вимірювань у БД після send
+19:09:17.100 [REPORT]   FAIL  T07_sign_br3            Умова не виконана за 15с: поява свіжого вимірювання перед підписом
+19:09:17.100 [REPORT]   FAIL  T08_alarm_recovery      Очікувалися 1 рядків SMP за 6с, отримано 0
+19:09:17.101 [REPORT]   FAIL  T09_auto_sim            Таймаут 6с в очікуванні /(Saved to NVS:\s*sim\b|Safety limit|must be in)/. Останні рядки: 
+19:09:17.101 [REPORT]   FAIL  T10_safety_and_test     Таймаут 6с в очікуванні /(Saved to NVS:\s*v_nom\b|Safety limit|must be in)/. Останні рядки: 
+19:09:17.101 [REPORT]   FAIL  T11_locked_409          Таймаут 6с в очікуванні /(Saved to NVS:\s*proto\b|Safety limit|must be in)/. Останні рядки: 
+19:09:17.101 [REPORT]   FAIL  T12_offline_queue       Таймаут 8с в очікуванні /--- ProofBase IoT Client/. Останні рядки: 
+19:09:17.101 [REPORT]   FAIL  T13_nvs_reboot          Таймаут 6с в очікуванні /(Saved to NVS:\s*test_cycles\b|Safety limit|must be in)/. Останні рядки: 
+19:09:17.101 [REPORT] ВСЬОГО: 0 PASS | 13 FAIL | 0 SKIP
+19:09:17.101 [REPORT] Повний лог збережено: D:\KHURE\ARC\IoT-project\iot-client\tests\wokwi_live_20261225_190718.log

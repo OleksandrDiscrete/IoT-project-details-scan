@@ -1,0 +1,628 @@
+19:21:43.423 [INIT  ] Лог сесії записується у: D:\KHURE\ARC\IoT-project\iot-client\tests\wokwi_live_20261225_192143.log
+19:21:43.550 [API   ] POST /api/v1/auth/login -> HTTP 422: {'detail': [{'type': 'missing', 'loc': ['body', 'username'], 'msg': 'Field required', 'input': None}, {'type': 'missing', 'loc': ['body', 'password'], 'msg': 'F
+19:21:43.694 [API   ] POST /api/v1/auth/login -> HTTP 200 (ok)
+19:21:43.694 [API   ] JWT отримано для ulya@proofbase.ua
+19:21:43.736 [API   ] GET /api/v1/protocols/ -> HTTP 200 (len=3)
+19:21:43.788 [API   ] GET /api/v1/products/ -> HTTP 200 (len=1)
+19:21:43.789 [INIT  ] Відкритий proto=#3 | Заблокований proto=#2 | QR=QR-PB-0001
+19:21:43.789 [INIT  ] Connecting to tcp://127.0.0.1:4000 ...
+19:21:44.092 [TEST  ] ===== T01_boot_status_ntp: Перевірка старту, Wi-Fi та NTP UTC =====
+19:21:44.092 [CMD >>] status
+19:21:44.095 [ESP   ] I (651437) SMP: T=60.27 (raw 47.51, sd 6.90) C | I=1.193 (sd 0.241) A | P=14.31 W E=3391.2 J | dT/dt=49.82 C/m Tp=110.10 C | NORMAL
+19:21:44.165 [ESP   ] --- ProofBase IoT Client (ESP-IDF) ---
+19:21:44.165 [ESP   ] device_id:   ESP32-BENCH-01
+19:21:44.166 [ESP   ] wifi:        ssid='Wokwi-GUEST' connected=YES
+19:21:44.182 [ESP   ] api_url:     http://host.wokwi.internal:8000 (tls_insec=1)
+19:21:44.184 [ESP   ] auth:        email='engineer@proofbase.ua' pass=(empty) token=NONE
+19:21:44.184 [ESP   ] ntp_utc:     2026-12-25T17:06:23Z
+19:21:44.185 [ESP   ] protocol_id: 2 (loaded=0, status=unknown)
+19:21:44.206 [ESP   ] limits:      T=[(unset)0.0..(unset)0.0] C, I=[(unset)0.00..(unset)0.00] A (use_local=0)
+19:21:44.206 [ESP   ] intervals:   sample=2000 ms, upload=10000 ms
+19:21:44.208 [ESP   ] calibration: v_nom=12.00 V, t_off=0.00 C, i_off=0.000 A, i_scale=1.000
+19:21:44.228 [ESP   ] math:        ema_a=0.35, hyst_t=1.00 C, hyst_i=0.050 A, pred_s=60 s
+19:21:44.229 [ESP   ] test:        state=IDLE cycle=0/0 pass=0 fail=0 (target=4, int=4000 ms)
+19:21:44.230 [ESP   ] last_meas:   id=-1 signed=0 | queue=23/100 | sim=1 | ble=0
+19:21:44.230 [ESP   ] --------------------------------------
+19:21:44.245 [PASS  ] T01_boot_status_ntp (0.2s)
+19:21:44.246 [TEST  ] ===== T02_deactivated_403: Вхід під деактивованим акаунтом -> HTTP 403 =====
+19:21:44.246 [LIVE  ] Перемикаємо емулятор на деактивований engineer@proofbase.ua...
+19:21:44.246 [CMD >>] set url http://host.wokwi.internal:8000
+19:21:44.353 [ESP   ] I (651687) APP: Saved to NVS: url
+19:21:44.353 [ESP   ] W (651687) API: Auth password not set. Run CLI: set pass <password>
+19:21:44.550 [CMD >>] set email engineer@proofbase.ua
+19:21:44.658 [ESP   ] I (651997) APP: Saved to NVS: email
+19:21:44.659 [ESP   ] W (651997) API: Auth password not set. Run CLI: set pass <password>
+19:21:44.852 [CMD >>] set pass ***
+19:21:44.975 [ESP   ] I (652297) APP: Saved to NVS: pass
+19:21:45.137 [ESP   ] E (652487) API: Login failed (403): {"detail":"Обліковий запис деактивовано"}
+19:21:45.156 [CMD >>] login
+19:21:45.336 [ESP   ] E (652687) API: Login failed (403): {"detail":"Обліковий запис деактивовано"}
+19:21:46.092 [ESP   ] I (653437) SMP: T=57.16 (raw 43.48, sd 5.65) C | I=1.160 (sd 0.268) A | P=13.92 W E=3419.0 J | dT/dt=31.44 C/m Tp=88.59 C | NORMAL
+19:21:46.160 [CMD >>] status
+19:21:46.212 [ESP   ] --- ProofBase IoT Client (ESP-IDF) ---
+19:21:46.232 [ESP   ] device_id:   ESP32-BENCH-01
+19:21:46.232 [ESP   ] wifi:        ssid='Wokwi-GUEST' connected=YES
+19:21:46.232 [ESP   ] api_url:     http://host.wokwi.internal:8000 (tls_insec=1)
+19:21:46.246 [ESP   ] auth:        email='engineer@proofbase.ua' pass=(set) token=NONE
+19:21:46.247 [ESP   ] ntp_utc:     2026-12-25T17:06:25Z
+19:21:46.247 [ESP   ] protocol_id: 2 (loaded=0, status=unknown)
+19:21:46.247 [ESP   ] limits:      T=[(unset)0.0..(unset)0.0] C, I=[(unset)0.00..(unset)0.00] A (use_local=0)
+19:21:46.271 [ESP   ] intervals:   sample=2000 ms, upload=10000 ms
+19:21:46.272 [ESP   ] calibration: v_nom=12.00 V, t_off=0.00 C, i_off=0.000 A, i_scale=1.000
+19:21:46.272 [ESP   ] math:        ema_a=0.35, hyst_t=1.00 C, hyst_i=0.050 A, pred_s=60 s
+19:21:46.285 [ESP   ] test:        state=IDLE cycle=0/0 pass=0 fail=0 (target=4, int=4000 ms)
+19:21:46.285 [ESP   ] last_meas:   id=-1 signed=0 | queue=23/100 | sim=1 | ble=0
+19:21:46.285 [ESP   ] --------------------------------------
+19:21:46.312 [PASS  ] T02_deactivated_403 (2.1s)
+19:21:46.312 [TEST  ] ===== T03_login_and_limits: Активний JWT-вхід і допуски протоколу =====
+19:21:46.312 [LIVE  ] Логінимося під ulya@proofbase.ua і підтягуємо допуски протоколу #3...
+19:21:46.312 [CMD >>] set url http://host.wokwi.internal:8000
+19:21:46.419 [ESP   ] I (653747) APP: Saved to NVS: url
+19:21:46.537 [ESP   ] E (653887) API: Login failed (403): {"detail":"Обліковий запис деактивовано"}
+19:21:46.615 [CMD >>] set email ulya@proofbase.ua
+19:21:46.744 [ESP   ] I (654077) APP: Saved to NVS: email
+19:21:46.888 [ESP   ] I (654237) API: JWT token acquired
+19:21:46.921 [CMD >>] set pass ***
+19:21:47.040 [ESP   ] I (654367) APP: Saved to NVS: pass
+19:21:47.153 [ESP   ] I (654507) API: JWT token acquired
+19:21:47.223 [CMD >>] set proto 3
+19:21:47.342 [ESP   ] I (654667) APP: Saved to NVS: proto
+19:21:47.456 [ESP   ] I (654767) API: Protocol #3 status=draft T=[set..set] C I=[set..set] A
+19:21:47.527 [CMD >>] set upl_ms 60000
+19:21:47.637 [ESP   ] I (654967) APP: Saved to NVS: upl_ms
+19:21:47.830 [CMD >>] set smp_ms 1000
+19:21:47.933 [ESP   ] I (655267) APP: Saved to NVS: smp_ms
+19:21:47.944 [ESP   ] I (655287) SMP: T=39.85 (raw 39.85, sd 0.00) C | I=1.105 (sd 0.000) A | P=13.25 W E=0.0 J | dT/dt=0.00 C/m Tp=39.85 C | NORMAL
+19:21:48.133 [CMD >>] set use_local_lim 0
+19:21:48.234 [ESP   ] I (655567) APP: Saved to NVS: use_local_lim
+19:21:48.435 [CMD >>] set sim 0
+19:21:48.541 [ESP   ] I (655867) APP: Saved to NVS: sim
+19:21:48.737 [CMD >>] set v_nom 12
+19:21:48.852 [ESP   ] I (656187) APP: Saved to NVS: v_nom
+19:21:48.941 [ESP   ] I (656287) SMP: T=34.21 (raw 34.21, sd 0.00) C | I=1.026 (sd 0.000) A | P=12.32 W E=0.0 J | dT/dt=0.00 C/m Tp=34.21 C | NORMAL
+19:21:49.040 [CMD >>] qclear
+19:21:49.040 [CMD >>] status
+19:21:49.484 [ESP   ] I (656617) APP: Offline queue cleared
+19:21:49.485 [ESP   ] --- ProofBase IoT Client (ESP-IDF) ---
+19:21:49.485 [ESP   ] device_id:   ESP32-BENCH-01
+19:21:49.515 [ESP   ] wifi:        ssid='Wokwi-GUEST' connected=YES
+19:21:49.516 [ESP   ] api_url:     http://host.wokwi.internal:8000 (tls_insec=1)
+19:21:49.517 [ESP   ] auth:        email='ulya@proofbase.ua' pass=(set) token=OK
+19:21:49.517 [ESP   ] ntp_utc:     2026-12-25T17:06:28Z
+19:21:49.517 [ESP   ] protocol_id: 3 (loaded=1, status=draft)
+19:21:49.518 [ESP   ] limits:      T=[15.0..65.0] C, I=[0.10..2.00] A (use_local=0)
+19:21:49.518 [ESP   ] intervals:   sample=1000 ms, upload=60000 ms
+19:21:49.601 [ESP   ] calibration: v_nom=12.00 V, t_off=0.00 C, i_off=0.000 A, i_scale=1.000
+19:21:49.601 [ESP   ] math:        ema_a=0.35, hyst_t=1.00 C, hyst_i=0.050 A, pred_s=60 s
+19:21:49.601 [ESP   ] test:        state=IDLE cycle=0/0 pass=0 fail=0 (target=4, int=4000 ms)
+19:21:49.758 [ESP   ] last_meas:   id=-1 signed=0 | queue=0/100 | sim=0 | ble=0
+19:21:49.759 [ESP   ] --------------------------------------
+19:21:50.260 [ESP   ] I (657287) SMP: T=34.21 (raw 34.21, sd 0.00) C | I=1.026 (sd 0.000) A | P=12.32 W E=12.3 J | dT/dt=0.00 C/m Tp=34.21 C | NORMAL
+19:21:50.305 [CMD >>] login
+19:21:50.492 [ESP   ] I (657517) API: JWT token acquired
+19:21:50.508 [CMD >>] limits
+19:21:50.655 [ESP   ] I (657667) API: Protocol #3 status=draft T=[set..set] C I=[set..set] A
+19:21:51.266 [ESP   ] I (658287) SMP: T=34.21 (raw 34.21, sd 0.00) C | I=1.026 (sd 0.000) A | P=12.32 W E=24.6 J | dT/dt=0.00 C/m Tp=34.21 C | NORMAL
+19:21:51.509 [CMD >>] status
+19:21:51.602 [ESP   ] --- ProofBase IoT Client (ESP-IDF) ---
+19:21:51.603 [ESP   ] device_id:   ESP32-BENCH-01
+19:21:51.603 [ESP   ] wifi:        ssid='Wokwi-GUEST' connected=YES
+19:21:51.603 [ESP   ] api_url:     http://host.wokwi.internal:8000 (tls_insec=1)
+19:21:51.668 [ESP   ] auth:        email='ulya@proofbase.ua' pass=(set) token=OK
+19:21:51.669 [ESP   ] ntp_utc:     2026-12-25T17:06:30Z
+19:21:51.669 [ESP   ] protocol_id: 3 (loaded=1, status=draft)
+19:21:51.669 [ESP   ] limits:      T=[15.0..65.0] C, I=[0.10..2.00] A (use_local=0)
+19:21:51.670 [ESP   ] intervals:   sample=1000 ms, upload=60000 ms
+19:21:51.670 [ESP   ] calibration: v_nom=12.00 V, t_off=0.00 C, i_off=0.000 A, i_scale=1.000
+19:21:51.671 [ESP   ] math:        ema_a=0.35, hyst_t=1.00 C, hyst_i=0.050 A, pred_s=60 s
+19:21:51.735 [ESP   ] test:        state=IDLE cycle=0/0 pass=0 fail=0 (target=4, int=4000 ms)
+19:21:51.864 [ESP   ] last_meas:   id=-1 signed=0 | queue=0/100 | sim=0 | ble=0
+19:21:51.864 [ESP   ] --------------------------------------
+19:21:51.865 [PASS  ] T03_login_and_limits (5.5s)
+19:21:51.865 [TEST  ] ===== T04_math_and_energy: Математика P/E та скидання лічильника енергії =====
+19:21:51.865 [CMD >>] status
+19:21:51.918 [ESP   ] --- ProofBase IoT Client (ESP-IDF) ---
+19:21:51.918 [ESP   ] device_id:   ESP32-BENCH-01
+19:21:51.932 [ESP   ] wifi:        ssid='Wokwi-GUEST' connected=YES
+19:21:51.932 [ESP   ] api_url:     http://host.wokwi.internal:8000 (tls_insec=1)
+19:21:51.933 [ESP   ] auth:        email='ulya@proofbase.ua' pass=(set) token=OK
+19:21:51.952 [ESP   ] ntp_utc:     2026-12-25T17:06:30Z
+19:21:51.952 [ESP   ] protocol_id: 3 (loaded=1, status=draft)
+19:21:51.953 [ESP   ] limits:      T=[15.0..65.0] C, I=[0.10..2.00] A (use_local=0)
+19:21:51.953 [ESP   ] intervals:   sample=1000 ms, upload=60000 ms
+19:21:51.987 [ESP   ] calibration: v_nom=12.00 V, t_off=0.00 C, i_off=0.000 A, i_scale=1.000
+19:21:51.987 [ESP   ] math:        ema_a=0.35, hyst_t=1.00 C, hyst_i=0.050 A, pred_s=60 s
+19:21:51.988 [ESP   ] test:        state=IDLE cycle=0/0 pass=0 fail=0 (target=4, int=4000 ms)
+19:21:52.184 [ESP   ] last_meas:   id=-1 signed=0 | queue=0/100 | sim=0 | ble=0
+19:21:52.184 [ESP   ] --------------------------------------
+19:21:52.492 [ESP   ] I (659287) SMP: T=34.21 (raw 34.21, sd 0.00) C | I=1.026 (sd 0.000) A | P=12.32 W E=36.9 J | dT/dt=0.00 C/m Tp=34.21 C | NORMAL
+19:21:53.491 [ESP   ] I (660287) SMP: T=34.21 (raw 34.21, sd 0.00) C | I=1.026 (sd 0.000) A | P=12.32 W E=49.3 J | dT/dt=0.00 C/m Tp=34.21 C | NORMAL
+19:21:54.491 [ESP   ] I (661287) SMP: T=34.21 (raw 34.21, sd 0.00) C | I=1.026 (sd 0.000) A | P=12.32 W E=61.6 J | dT/dt=0.00 C/m Tp=34.21 C | NORMAL
+19:21:54.548 [CMD >>] reset_energy
+19:21:54.593 [ESP   ] I (661407) APP: Math filters and energy reset
+19:21:55.492 [ESP   ] I (662287) SMP: T=34.21 (raw 34.21, sd 0.00) C | I=1.026 (sd 0.000) A | P=12.32 W E=0.0 J | dT/dt=0.00 C/m Tp=34.21 C | NORMAL
+19:21:55.562 [PASS  ] T04_math_and_energy (3.7s)
+19:21:55.562 [TEST  ] ===== T05_qr_lookup: Пошук виробу за QR-кодом =====
+19:21:55.562 [CMD >>] qr QR-PB-0001
+19:21:55.774 [ESP   ] I (662547) API: QR Product #1: Контролер живлення rev.B (S/N: SN-2026-001)
+19:21:55.815 [PASS  ] T05_qr_lookup (0.2s)
+19:21:55.815 [TEST  ] ===== T06_live_upload: Відправка телеметрії та збереження в БД =====
+19:21:55.858 [API   ] GET /api/v1/protocols/3/measurements -> HTTP 200 (len=33)
+19:21:55.858 [CMD >>] send
+19:21:55.901 [ESP   ] I (662657) API:   -> Protocol #1: Тест блока живлення під навантаженням [status=archived]
+19:21:55.924 [ESP   ] I (662667) API:   -> Protocol #2: Тест блока живлення під навантаженням [status=in_review]
+19:21:55.925 [ESP   ] I (662677) API:   -> Protocol #3: Тест блока живлення (ESP32 Wokwi) [status=draft]
+19:21:55.926 [ESP   ] I (662677) API:   Use: set proto <id>
+19:21:56.259 [ESP   ] I (662957) API: Uploaded id=35 T=34.21 C I=1.026 A in_limits=1 signed=0
+19:21:56.409 [API   ] GET /api/v1/protocols/3/measurements -> HTTP 200 (len=34)
+19:21:56.409 [API   ] Нове вимірювання збережено в БД: id=35 (всього=34)
+19:21:56.409 [CMD >>] status
+19:21:56.497 [ESP   ] --- ProofBase IoT Client (ESP-IDF) ---
+19:21:56.497 [ESP   ] device_id:   ESP32-BENCH-01
+19:21:56.497 [ESP   ] wifi:        ssid='Wokwi-GUEST' connected=YES
+19:21:56.498 [ESP   ] api_url:     http://host.wokwi.internal:8000 (tls_insec=1)
+19:21:56.513 [ESP   ] auth:        email='ulya@proofbase.ua' pass=(set) token=OK
+19:21:56.513 [ESP   ] ntp_utc:     2026-12-25T17:06:34Z
+19:21:56.514 [ESP   ] protocol_id: 3 (loaded=1, status=draft)
+19:21:56.514 [ESP   ] limits:      T=[15.0..65.0] C, I=[0.10..2.00] A (use_local=0)
+19:21:56.553 [ESP   ] intervals:   sample=1000 ms, upload=60000 ms
+19:21:56.554 [ESP   ] calibration: v_nom=12.00 V, t_off=0.00 C, i_off=0.000 A, i_scale=1.000
+19:21:56.555 [ESP   ] math:        ema_a=0.35, hyst_t=1.00 C, hyst_i=0.050 A, pred_s=60 s
+19:21:56.594 [ESP   ] test:        state=IDLE cycle=0/0 pass=0 fail=0 (target=4, int=4000 ms)
+19:21:56.766 [ESP   ] last_meas:   id=35 signed=0 | queue=0/100 | sim=0 | ble=0
+19:21:56.766 [ESP   ] --------------------------------------
+19:21:56.770 [ESP   ] I (663287) SMP: T=34.21 (raw 34.21, sd 0.00) C | I=1.026 (sd 0.000) A | P=12.32 W E=12.3 J | dT/dt=0.00 C/m Tp=34.21 C | NORMAL
+19:21:56.816 [PASS  ] T06_live_upload (1.0s)
+19:21:56.816 [TEST  ] ===== T07_sign_br3: Серверний підпис (BR-3) + синій LED =====
+19:21:56.846 [API   ] GET /api/v1/protocols/3/measurements -> HTTP 200 (len=34)
+19:21:56.847 [CMD >>] send
+19:21:57.056 [ESP   ] I (663557) API: Uploaded id=36 T=34.21 C I=1.026 A in_limits=1 signed=0
+19:21:57.413 [CMD >>] status
+19:21:57.481 [ESP   ] --- ProofBase IoT Client (ESP-IDF) ---
+19:21:57.481 [ESP   ] device_id:   ESP32-BENCH-01
+19:21:57.481 [ESP   ] wifi:        ssid='Wokwi-GUEST' connected=YES
+19:21:57.481 [ESP   ] api_url:     http://host.wokwi.internal:8000 (tls_insec=1)
+19:21:57.498 [ESP   ] auth:        email='ulya@proofbase.ua' pass=(set) token=OK
+19:21:57.498 [ESP   ] ntp_utc:     2026-12-25T17:06:35Z
+19:21:57.498 [ESP   ] protocol_id: 3 (loaded=1, status=draft)
+19:21:57.499 [ESP   ] limits:      T=[15.0..65.0] C, I=[0.10..2.00] A (use_local=0)
+19:21:57.528 [ESP   ] intervals:   sample=1000 ms, upload=60000 ms
+19:21:57.529 [ESP   ] calibration: v_nom=12.00 V, t_off=0.00 C, i_off=0.000 A, i_scale=1.000
+19:21:57.530 [ESP   ] math:        ema_a=0.35, hyst_t=1.00 C, hyst_i=0.050 A, pred_s=60 s
+19:21:57.561 [ESP   ] test:        state=IDLE cycle=0/0 pass=0 fail=0 (target=4, int=4000 ms)
+19:21:57.718 [ESP   ] last_meas:   id=36 signed=0 | queue=0/100 | sim=0 | ble=0
+19:21:57.718 [ESP   ] --------------------------------------
+19:21:57.719 [LIVE  ] Підписуємо #36: на Wokwi на ~1.2 с має засвітитись СИНІЙ LED!
+19:21:57.719 [CMD >>] sign
+19:21:57.798 [ESP   ] I (664197) APP: Sign triggered by CLI/BLE
+19:21:57.890 [ESP   ] I (664287) API: Measurement #36 SIGNED on server (BR-3)
+19:21:57.895 [ESP   ] I (664287) SMP: T=34.21 (raw 34.21, sd 0.00) C | I=1.026 (sd 0.000) A | P=12.32 W E=24.6 J | dT/dt=0.00 C/m Tp=34.21 C | NORMAL
+19:21:58.892 [ESP   ] I (665287) SMP: T=34.21 (raw 34.21, sd 0.00) C | I=1.026 (sd 0.000) A | P=12.32 W E=36.9 J | dT/dt=0.00 C/m Tp=34.21 C | NORMAL
+19:21:59.250 [API   ] Підтверджено в БД: вимірювання #36 -> is_signed=true
+19:21:59.250 [PASS  ] T07_sign_br3 (2.4s)
+19:21:59.250 [TEST  ] ===== T08_alarm_recovery: Локальні межі: ALARM (червоний LED) -> NORMAL =====
+19:21:59.891 [ESP   ] I (666287) SMP: T=34.21 (raw 34.21, sd 0.00) C | I=1.026 (sd 0.000) A | P=12.32 W E=49.3 J | dT/dt=0.00 C/m Tp=34.21 C | NORMAL
+19:21:59.962 [CMD >>] set use_local_lim 1
+19:22:00.067 [ESP   ] I (666447) APP: Saved to NVS: use_local_lim
+19:22:00.265 [CMD >>] set i_min 0
+19:22:00.365 [ESP   ] I (666757) APP: Saved to NVS: i_min
+19:22:00.519 [CMD >>] set i_max 10
+19:22:00.638 [ESP   ] I (667027) APP: Saved to NVS: i_max
+19:22:00.829 [CMD >>] set t_min 0
+19:22:00.942 [ESP   ] I (667287) SMP: T=34.21 (raw 34.21, sd 0.00) C | I=1.026 (sd 0.000) A | P=12.32 W E=61.6 J | dT/dt=0.00 C/m Tp=34.21 C | NORMAL
+19:22:00.956 [ESP   ] I (667317) APP: Saved to NVS: t_min
+19:22:01.134 [CMD >>] set t_max 24
+19:22:01.246 [ESP   ] I (667627) APP: Saved to NVS: t_max
+19:22:01.436 [LIVE  ] Симулюємо перегрів (локальні межі): на Wokwi має загорітись ЧЕРВОНИЙ LED (ALARM)!
+19:22:01.925 [ESP   ] I (668287) SMP: T=34.21 (raw 34.21, sd 0.00) C | I=1.026 (sd 0.000) A | P=12.32 W E=73.9 J | dT/dt=0.00 C/m Tp=34.21 C | ALARM
+19:22:02.925 [ESP   ] I (669287) SMP: T=34.21 (raw 34.21, sd 0.00) C | I=1.026 (sd 0.000) A | P=12.32 W E=86.2 J | dT/dt=0.00 C/m Tp=34.21 C | ALARM
+19:22:03.924 [ESP   ] I (670287) SMP: T=34.21 (raw 34.21, sd 0.00) C | I=1.026 (sd 0.000) A | P=12.32 W E=98.5 J | dT/dt=0.00 C/m Tp=34.21 C | ALARM
+19:22:03.944 [CMD >>] set t_min 0
+19:22:04.048 [ESP   ] I (670397) APP: Saved to NVS: t_min
+19:22:04.247 [CMD >>] set t_max 120
+19:22:04.350 [ESP   ] I (670707) APP: Saved to NVS: t_max
+19:22:04.550 [LIVE  ] Розширюємо межі: на Wokwi має повернутись ЗЕЛЕНИЙ LED (NORMAL)!
+19:22:04.922 [ESP   ] I (671287) SMP: T=34.21 (raw 34.21, sd 0.00) C | I=1.026 (sd 0.000) A | P=12.32 W E=110.8 J | dT/dt=0.00 C/m Tp=34.21 C | NORMAL
+19:22:05.926 [ESP   ] I (672287) SMP: T=34.21 (raw 34.21, sd 0.00) C | I=1.026 (sd 0.000) A | P=12.32 W E=123.2 J | dT/dt=0.00 C/m Tp=34.21 C | NORMAL
+19:22:06.922 [ESP   ] I (673287) SMP: T=34.21 (raw 34.21, sd 0.00) C | I=1.026 (sd 0.000) A | P=12.32 W E=135.5 J | dT/dt=0.00 C/m Tp=34.21 C | NORMAL
+19:22:06.956 [CMD >>] set use_local_lim 0
+19:22:07.074 [ESP   ] I (673417) APP: Saved to NVS: use_local_lim
+19:22:07.259 [CMD >>] limits
+19:22:07.430 [ESP   ] I (673767) API: Protocol #3 status=draft T=[set..set] C I=[set..set] A
+19:22:07.860 [PASS  ] T08_alarm_recovery (8.6s)
+19:22:07.860 [TEST  ] ===== T09_auto_sim: Автопрофіль нагріву/охолодження sim=1 =====
+19:22:07.860 [LIVE  ] Вмикаємо автопрофіль нагріву/охолодження sim=1 наживу...
+19:22:07.860 [CMD >>] set sim 1
+19:22:07.980 [ESP   ] I (674317) SMP: T=34.21 (raw 34.21, sd 0.00) C | I=1.026 (sd 0.000) A | P=12.32 W E=0.0 J | dT/dt=0.00 C/m Tp=34.21 C | NORMAL
+19:22:07.981 [ESP   ] I (674327) APP: Saved to NVS: sim
+19:22:08.942 [ESP   ] I (675307) SMP: T=34.97 (raw 38.57, sd 0.54) C | I=1.020 (sd 0.005) A | P=12.24 W E=12.4 J | dT/dt=0.00 C/m Tp=34.97 C | NORMAL
+19:22:09.942 [ESP   ] I (676307) SMP: T=36.23 (raw 38.85, sd 1.02) C | I=1.009 (sd 0.009) A | P=12.11 W E=24.5 J | dT/dt=60.25 C/m Tp=96.49 C | PRE_ALERT
+19:22:10.940 [ESP   ] I (677307) SMP: T=37.10 (raw 39.16, sd 1.29) C | I=0.997 (sd 0.013) A | P=11.96 W E=36.4 J | dT/dt=59.30 C/m Tp=96.40 C | PRE_ALERT
+19:22:11.941 [ESP   ] I (678307) SMP: T=37.71 (raw 39.63, sd 1.45) C | I=0.995 (sd 0.014) A | P=11.93 W E=48.4 J | dT/dt=54.60 C/m Tp=92.31 C | PRE_ALERT
+19:22:12.941 [ESP   ] I (679307) SMP: T=38.22 (raw 40.34, sd 1.57) C | I=0.993 (sd 0.014) A | P=11.92 W E=60.3 J | dT/dt=49.81 C/m Tp=88.02 C | PRE_ALERT
+19:22:13.048 [LIVE  ] Профіль T за 5 кроків: [34.97, 36.23, 37.1, 37.71, 38.22]
+19:22:13.048 [CMD >>] set sim 0
+19:22:13.173 [ESP   ] I (679517) APP: Saved to NVS: sim
+19:22:13.352 [PASS  ] T09_auto_sim (5.5s)
+19:22:13.352 [TEST  ] ===== T10_safety_and_test: Обмеження <=24 В DC + 3-цикловий тест =====
+19:22:13.352 [LIVE  ] Перевіряємо блокування небезпечної напруги v_nom=30 В...
+19:22:13.352 [CMD >>] set v_nom 30
+19:22:13.424 [ESP   ] W (679797) APP: Safety limit: v_nom must be in (0..24] V DC
+19:22:13.424 [ESP   ] W (679797) APP: Invalid setting or value: v_nom = 30
+19:22:13.605 [LIVE  ] Відповідь безпеки: W (679797) APP: Safety limit: v_nom must be in (0..24] V DC
+19:22:13.605 [CMD >>] status
+19:22:13.683 [ESP   ] --- ProofBase IoT Client (ESP-IDF) ---
+19:22:13.693 [ESP   ] device_id:   ESP32-BENCH-01
+19:22:13.693 [ESP   ] wifi:        ssid='Wokwi-GUEST' connected=YES
+19:22:13.703 [ESP   ] api_url:     http://host.wokwi.internal:8000 (tls_insec=1)
+19:22:13.704 [ESP   ] auth:        email='ulya@proofbase.ua' pass=(set) token=OK
+19:22:13.704 [ESP   ] ntp_utc:     2026-12-25T17:06:51Z
+19:22:13.705 [ESP   ] protocol_id: 3 (loaded=1, status=draft)
+19:22:13.718 [ESP   ] limits:      T=[15.0..65.0] C, I=[0.10..2.00] A (use_local=0)
+19:22:13.718 [ESP   ] intervals:   sample=1000 ms, upload=60000 ms
+19:22:13.718 [ESP   ] calibration: v_nom=12.00 V, t_off=0.00 C, i_off=0.000 A, i_scale=1.000
+19:22:13.765 [ESP   ] math:        ema_a=0.35, hyst_t=1.00 C, hyst_i=0.050 A, pred_s=60 s
+19:22:13.765 [ESP   ] test:        state=IDLE cycle=0/0 pass=0 fail=0 (target=4, int=4000 ms)
+19:22:13.937 [ESP   ] last_meas:   id=36 signed=1 | queue=0/100 | sim=0 | ble=0
+19:22:13.938 [ESP   ] --------------------------------------
+19:22:13.983 [API   ] GET /api/v1/protocols/3/measurements -> HTTP 200 (len=35)
+19:22:13.984 [CMD >>] set v_nom 12
+19:22:14.039 [ESP   ] I (680317) SMP: T=34.21 (raw 34.21, sd 0.00) C | I=1.026 (sd 0.000) A | P=12.32 W E=0.0 J | dT/dt=0.00 C/m Tp=34.21 C | NORMAL
+19:22:14.100 [ESP   ] I (680367) APP: Saved to NVS: v_nom
+19:22:14.286 [CMD >>] set test_cycles 3
+19:22:14.405 [ESP   ] I (680667) APP: Saved to NVS: test_cycles
+19:22:14.591 [CMD >>] set test_int_ms 2000
+19:22:14.705 [ESP   ] I (680967) APP: Saved to NVS: test_int_ms
+19:22:14.893 [LIVE  ] Запускаємо повторюваний тест: 3 цикли з інтервалом 2 с...
+19:22:14.893 [CMD >>] test start
+19:22:14.956 [ESP   ] I (681247) APP: Low-voltage test STARTED: 3 cycles, interval=2000 ms, V_nom=12.00 V
+19:22:15.040 [ESP   ] I (681327) SMP: T=34.21 (raw 34.21, sd 0.00) C | I=1.026 (sd 0.000) A | P=12.32 W E=12.4 J | dT/dt=0.00 C/m Tp=34.21 C | NORMAL
+19:22:16.045 [ESP   ] I (682327) SMP: T=34.21 (raw 34.21, sd 0.00) C | I=1.026 (sd 0.000) A | P=12.32 W E=24.8 J | dT/dt=0.00 C/m Tp=34.21 C | NORMAL
+19:22:17.056 [ESP   ] I (683327) SMP: T=34.21 (raw 34.21, sd 0.00) C | I=1.026 (sd 0.000) A | P=12.32 W E=37.1 J | dT/dt=0.00 C/m Tp=34.21 C | NORMAL
+19:22:17.059 [ESP   ] I (683327) TEST: Cycle 1/3 finished (PASS)
+19:22:17.197 [ESP   ] I (683437) API: Uploaded id=37 T=34.21 C I=1.026 A in_limits=1 signed=0
+19:22:18.125 [ESP   ] I (684327) SMP: T=34.21 (raw 34.21, sd 0.00) C | I=1.026 (sd 0.000) A | P=12.32 W E=49.4 J | dT/dt=0.00 C/m Tp=34.21 C | NORMAL
+19:22:19.133 [ESP   ] I (685327) SMP: T=34.21 (raw 34.21, sd 0.00) C | I=1.026 (sd 0.000) A | P=12.32 W E=61.7 J | dT/dt=0.00 C/m Tp=34.21 C | NORMAL
+19:22:19.142 [ESP   ] I (685327) TEST: Cycle 2/3 finished (PASS)
+19:22:19.281 [ESP   ] I (685437) API: Uploaded id=38 T=34.21 C I=1.026 A in_limits=1 signed=0
+19:22:20.209 [ESP   ] I (686327) SMP: T=34.21 (raw 34.21, sd 0.00) C | I=1.026 (sd 0.000) A | P=12.32 W E=74.0 J | dT/dt=0.00 C/m Tp=34.21 C | NORMAL
+19:22:21.221 [ESP   ] I (687327) SMP: T=34.21 (raw 34.21, sd 0.00) C | I=1.026 (sd 0.000) A | P=12.32 W E=86.3 J | dT/dt=0.00 C/m Tp=34.21 C | NORMAL
+19:22:21.227 [ESP   ] I (687327) TEST: Cycle 3/3 finished (PASS)
+19:22:21.228 [ESP   ] I (687327) TEST: === TEST COMPLETE: PASSED (pass=3, fail=0) ===
+19:22:21.381 [ESP   ] I (687447) API: Uploaded id=39 T=34.21 C I=1.026 A in_limits=1 signed=0
+19:22:21.475 [API   ] GET /api/v1/protocols/3/measurements -> HTTP 200 (len=38)
+19:22:21.475 [API   ] Додано вимірювань під час test start: 3
+19:22:21.475 [PASS  ] T10_safety_and_test (8.1s)
+19:22:21.475 [TEST  ] ===== T11_locked_409: Захист заблокованого протоколу -> HTTP 409 =====
+19:22:21.475 [LIVE  ] Перемикаємося на заблокований протокол #2 (очікуємо HTTP 409)...
+19:22:21.475 [CMD >>] set proto 2
+19:22:21.644 [ESP   ] I (687647) APP: Saved to NVS: proto
+19:22:21.712 [ESP   ] I (687727) API: Protocol #2 status=in_review T=[set..set] C I=[set..set] A
+19:22:21.738 [ESP   ] W (687727) API: Protocol status 'in_review' is locked (measurements return HTTP 409)
+19:22:22.292 [ESP   ] I (688327) SMP: T=34.21 (raw 34.21, sd 0.00) C | I=1.026 (sd 0.000) A | P=12.32 W E=0.0 J | dT/dt=0.00 C/m Tp=34.21 C | NORMAL
+19:22:22.529 [CMD >>] status
+19:22:22.595 [ESP   ] --- ProofBase IoT Client (ESP-IDF) ---
+19:22:22.595 [ESP   ] device_id:   ESP32-BENCH-01
+19:22:22.595 [ESP   ] wifi:        ssid='Wokwi-GUEST' connected=YES
+19:22:22.596 [ESP   ] api_url:     http://host.wokwi.internal:8000 (tls_insec=1)
+19:22:22.611 [ESP   ] auth:        email='ulya@proofbase.ua' pass=(set) token=OK
+19:22:22.611 [ESP   ] ntp_utc:     2026-12-25T17:07:00Z
+19:22:22.612 [ESP   ] protocol_id: 2 (loaded=1, status=in_review)
+19:22:22.638 [ESP   ] limits:      T=[15.0..65.0] C, I=[0.10..2.00] A (use_local=0)
+19:22:22.639 [ESP   ] intervals:   sample=1000 ms, upload=60000 ms
+19:22:22.640 [ESP   ] calibration: v_nom=12.00 V, t_off=0.00 C, i_off=0.000 A, i_scale=1.000
+19:22:22.672 [ESP   ] math:        ema_a=0.35, hyst_t=1.00 C, hyst_i=0.050 A, pred_s=60 s
+19:22:22.673 [ESP   ] test:        state=PASSED cycle=3/3 pass=3 fail=0 (target=3, int=2000 ms)
+19:22:22.842 [ESP   ] last_meas:   id=-1 signed=0 | queue=0/100 | sim=0 | ble=0
+19:22:22.843 [ESP   ] --------------------------------------
+19:22:22.884 [CMD >>] send
+19:22:23.064 [ESP   ] E (689017) API: Permanent HTTP 409 on measurement POST: {"detail":"Додавати вимірювання в статусі 'in_review' заборонено (дозволено: draft, in_progress, returned)"}
+19:22:23.363 [ESP   ] I (689327) SMP: T=34.21 (raw 34.21, sd 0.00) C | I=1.026 (sd 0.000) A | P=12.32 W E=12.3 J | dT/dt=0.00 C/m Tp=34.21 C | NORMAL
+19:22:24.360 [ESP   ] I (690327) SMP: T=34.21 (raw 34.21, sd 0.00) C | I=1.026 (sd 0.000) A | P=12.32 W E=24.6 J | dT/dt=0.00 C/m Tp=34.21 C | NORMAL
+19:22:24.589 [CMD >>] status
+19:22:24.666 [ESP   ] --- ProofBase IoT Client (ESP-IDF) ---
+19:22:24.666 [ESP   ] device_id:   ESP32-BENCH-01
+19:22:24.666 [ESP   ] wifi:        ssid='Wokwi-GUEST' connected=YES
+19:22:24.677 [ESP   ] api_url:     http://host.wokwi.internal:8000 (tls_insec=1)
+19:22:24.677 [ESP   ] auth:        email='ulya@proofbase.ua' pass=(set) token=OK
+19:22:24.677 [ESP   ] ntp_utc:     2026-12-25T17:07:02Z
+19:22:24.678 [ESP   ] protocol_id: 2 (loaded=1, status=in_review)
+19:22:24.706 [ESP   ] limits:      T=[15.0..65.0] C, I=[0.10..2.00] A (use_local=0)
+19:22:24.706 [ESP   ] intervals:   sample=1000 ms, upload=60000 ms
+19:22:24.707 [ESP   ] calibration: v_nom=12.00 V, t_off=0.00 C, i_off=0.000 A, i_scale=1.000
+19:22:24.738 [ESP   ] math:        ema_a=0.35, hyst_t=1.00 C, hyst_i=0.050 A, pred_s=60 s
+19:22:24.738 [ESP   ] test:        state=PASSED cycle=3/3 pass=3 fail=0 (target=3, int=2000 ms)
+19:22:24.914 [ESP   ] last_meas:   id=-1 signed=0 | queue=0/100 | sim=0 | ble=0
+19:22:24.915 [ESP   ] --------------------------------------
+19:22:24.945 [CMD >>] set proto 3
+19:22:25.062 [ESP   ] I (690927) APP: Saved to NVS: proto
+19:22:25.148 [ESP   ] I (691017) API: Protocol #3 status=draft T=[set..set] C I=[set..set] A
+19:22:25.248 [CMD >>] limits
+19:22:25.404 [ESP   ] I (691287) API: Protocol #3 status=draft T=[set..set] C I=[set..set] A
+19:22:25.425 [ESP   ] I (691327) SMP: T=34.21 (raw 34.21, sd 0.00) C | I=1.026 (sd 0.000) A | P=12.32 W E=0.0 J | dT/dt=0.00 C/m Tp=34.21 C | NORMAL
+19:22:25.849 [PASS  ] T11_locked_409 (4.4s)
+19:22:25.849 [TEST  ] ===== T12_offline_queue: Офлайн-черга SPIFFS + flush у БД =====
+19:22:25.849 [CMD >>] qclear
+19:22:25.849 [CMD >>] status
+19:22:26.406 [ESP   ] I (692037) APP: Offline queue cleared
+19:22:26.424 [ESP   ] --- ProofBase IoT Client (ESP-IDF) ---
+19:22:26.425 [ESP   ] device_id:   ESP32-BENCH-01
+19:22:26.425 [ESP   ] wifi:        ssid='Wokwi-GUEST' connected=YES
+19:22:26.425 [ESP   ] api_url:     http://host.wokwi.internal:8000 (tls_insec=1)
+19:22:26.426 [ESP   ] auth:        email='ulya@proofbase.ua' pass=(set) token=OK
+19:22:26.426 [ESP   ] ntp_utc:     2026-12-25T17:07:03Z
+19:22:26.426 [ESP   ] protocol_id: 3 (loaded=1, status=draft)
+19:22:26.426 [ESP   ] limits:      T=[15.0..65.0] C, I=[0.10..2.00] A (use_local=0)
+19:22:26.441 [ESP   ] intervals:   sample=1000 ms, upload=60000 ms
+19:22:26.442 [ESP   ] calibration: v_nom=12.00 V, t_off=0.00 C, i_off=0.000 A, i_scale=1.000
+19:22:26.442 [ESP   ] math:        ema_a=0.35, hyst_t=1.00 C, hyst_i=0.050 A, pred_s=60 s
+19:22:26.477 [ESP   ] test:        state=PASSED cycle=3/3 pass=3 fail=0 (target=3, int=2000 ms)
+19:22:26.641 [ESP   ] last_meas:   id=-1 signed=0 | queue=0/100 | sim=0 | ble=0
+19:22:26.641 [ESP   ] --------------------------------------
+19:22:26.687 [API   ] GET /api/v1/protocols/3/measurements -> HTTP 200 (len=38)
+19:22:26.688 [LIVE  ] Імітуємо обрив зв'язку (url -> порт 9999)...
+19:22:26.688 [CMD >>] set url http://host.wokwi.internal:9999
+19:22:26.741 [ESP   ] I (692327) SMP: T=34.21 (raw 34.21, sd 0.00) C | I=1.026 (sd 0.000) A | P=12.32 W E=12.3 J | dT/dt=0.00 C/m Tp=34.21 C | NORMAL
+19:22:26.822 [ESP   ] I (692377) APP: Saved to NVS: url
+19:22:26.867 [ESP   ] E (692437) esp-tls: [sock=54] delayed connect error: Connection reset by peer
+19:22:26.869 [ESP   ] E (692437) transport_base: Failed to open a new connection: 32772
+19:22:26.871 [ESP   ] E (692437) HTTP_CLIENT: Connection failed, sock < 0
+19:22:26.871 [ESP   ] E (692447) API: Login failed (-1): ESP_ERR_HTTP_CONNECT
+19:22:26.991 [CMD >>] send
+19:22:27.103 [ESP   ] E (692677) esp-tls: [sock=54] delayed connect error: Connection reset by peer
+19:22:27.104 [ESP   ] E (692677) transport_base: Failed to open a new connection: 32772
+19:22:27.136 [ESP   ] E (692677) HTTP_CLIENT: Connection failed, sock < 0
+19:22:27.136 [ESP   ] E (692677) API: Login failed (-1): ESP_ERR_HTTP_CONNECT
+19:22:27.744 [ESP   ] I (693017) QUEUE: Saved offline (1 / 100)
+19:22:27.751 [CMD >>] status
+19:22:27.810 [ESP   ] --- ProofBase IoT Client (ESP-IDF) ---
+19:22:27.830 [ESP   ] device_id:   ESP32-BENCH-01
+19:22:27.830 [ESP   ] wifi:        ssid='Wokwi-GUEST' connected=YES
+19:22:27.831 [ESP   ] api_url:     http://host.wokwi.internal:9999 (tls_insec=1)
+19:22:27.831 [ESP   ] auth:        email='ulya@proofbase.ua' pass=(set) token=NONE
+19:22:27.846 [ESP   ] ntp_utc:     2026-12-25T17:07:04Z
+19:22:27.846 [ESP   ] protocol_id: 3 (loaded=1, status=draft)
+19:22:27.846 [ESP   ] limits:      T=[15.0..65.0] C, I=[0.10..2.00] A (use_local=0)
+19:22:27.847 [ESP   ] intervals:   sample=1000 ms, upload=60000 ms
+19:22:27.863 [ESP   ] calibration: v_nom=12.00 V, t_off=0.00 C, i_off=0.000 A, i_scale=1.000
+19:22:27.863 [ESP   ] math:        ema_a=0.35, hyst_t=1.00 C, hyst_i=0.050 A, pred_s=60 s
+19:22:27.871 [ESP   ] test:        state=PASSED cycle=3/3 pass=3 fail=0 (target=3, int=2000 ms)
+19:22:27.872 [ESP   ] last_meas:   id=-1 signed=0 | queue=1/100 | sim=0 | ble=0
+19:22:27.872 [ESP   ] --------------------------------------
+19:22:27.905 [LIVE  ] Повертаємо http://host.wokwi.internal:8000 і вивантажуємо чергу (flush)...
+19:22:27.906 [CMD >>] set url http://host.wokwi.internal:8000
+19:22:28.025 [ESP   ] I (693317) APP: Saved to NVS: url
+19:22:28.030 [ESP   ] I (693337) SMP: T=34.21 (raw 34.21, sd 0.00) C | I=1.026 (sd 0.000) A | P=12.32 W E=24.8 J | dT/dt=0.00 C/m Tp=34.21 C | NORMAL
+19:22:28.152 [ESP   ] I (693467) API: JWT token acquired
+19:22:28.209 [CMD >>] login
+19:22:28.470 [ESP   ] I (693767) API: JWT token acquired
+19:22:28.515 [CMD >>] flush
+19:22:28.515 [CMD >>] status
+19:22:28.608 [ESP   ] --- ProofBase IoT Client (ESP-IDF) ---
+19:22:28.609 [ESP   ] device_id:   ESP32-BENCH-01
+19:22:28.638 [ESP   ] wifi:        ssid='Wokwi-GUEST' connected=YES
+19:22:28.638 [ESP   ] api_url:     http://host.wokwi.internal:8000 (tls_insec=1)
+19:22:28.640 [ESP   ] auth:        email='ulya@proofbase.ua' pass=(set) token=OK
+19:22:28.640 [ESP   ] ntp_utc:     2026-12-25T17:07:05Z
+19:22:28.687 [ESP   ] protocol_id: 3 (loaded=1, status=draft)
+19:22:28.687 [ESP   ] limits:      T=[15.0..65.0] C, I=[0.10..2.00] A (use_local=0)
+19:22:28.688 [ESP   ] intervals:   sample=1000 ms, upload=60000 ms
+19:22:28.688 [ESP   ] calibration: v_nom=12.00 V, t_off=0.00 C, i_off=0.000 A, i_scale=1.000
+19:22:28.688 [ESP   ] math:        ema_a=0.35, hyst_t=1.00 C, hyst_i=0.050 A, pred_s=60 s
+19:22:28.689 [ESP   ] test:        state=PASSED cycle=3/3 pass=3 fail=0 (target=3, int=2000 ms)
+19:22:28.694 [ESP   ] last_meas:   id=-1 signed=0 | queue=1/100 | sim=0 | ble=0
+19:22:28.694 [ESP   ] --------------------------------------
+19:22:29.382 [ESP   ] I (694337) SMP: T=34.21 (raw 34.21, sd 0.00) C | I=1.026 (sd 0.000) A | P=12.32 W E=37.1 J | dT/dt=0.00 C/m Tp=34.21 C | NORMAL
+19:22:29.447 [ESP   ] I (694257) QUEUE: Flushed item -> id=40 in_limits=1 signed=0 (left=0)
+19:22:29.718 [CMD >>] status
+19:22:29.774 [ESP   ] --- ProofBase IoT Client (ESP-IDF) ---
+19:22:29.793 [ESP   ] device_id:   ESP32-BENCH-01
+19:22:29.793 [ESP   ] wifi:        ssid='Wokwi-GUEST' connected=YES
+19:22:29.794 [ESP   ] api_url:     http://host.wokwi.internal:8000 (tls_insec=1)
+19:22:29.794 [ESP   ] auth:        email='ulya@proofbase.ua' pass=(set) token=OK
+19:22:29.809 [ESP   ] ntp_utc:     2026-12-25T17:07:06Z
+19:22:29.809 [ESP   ] protocol_id: 3 (loaded=1, status=draft)
+19:22:29.809 [ESP   ] limits:      T=[15.0..65.0] C, I=[0.10..2.00] A (use_local=0)
+19:22:29.809 [ESP   ] intervals:   sample=1000 ms, upload=60000 ms
+19:22:29.842 [ESP   ] calibration: v_nom=12.00 V, t_off=0.00 C, i_off=0.000 A, i_scale=1.000
+19:22:29.842 [ESP   ] math:        ema_a=0.35, hyst_t=1.00 C, hyst_i=0.050 A, pred_s=60 s
+19:22:29.874 [ESP   ] test:        state=PASSED cycle=3/3 pass=3 fail=0 (target=3, int=2000 ms)
+19:22:30.030 [ESP   ] last_meas:   id=-1 signed=0 | queue=0/100 | sim=0 | ble=0
+19:22:30.030 [ESP   ] --------------------------------------
+19:22:30.079 [PASS  ] T12_offline_queue (4.2s)
+19:22:30.079 [TEST  ] ===== T13_nvs_reboot: Збереження NVS після reboot =====
+19:22:30.079 [CMD >>] set test_cycles 4
+19:22:30.188 [ESP   ] I (694997) APP: Saved to NVS: test_cycles
+19:22:30.381 [LIVE  ] Перезавантажуємо ESP32 (reboot) і перевіряємо збереження NVS...
+19:22:30.381 [CMD >>] reboot
+19:22:30.438 [ESP   ] I (695277) APP: Rebooting...
+19:22:30.505 [ESP   ] I (695337) SMP: T=34.21 (raw 34.21, sd 0.00) C | I=1.026 (sd 0.000) A | P=12.32 W E=49.4 J | dT/dt=0.00 C/m Tp=34.21 C | NORMAL
+19:22:30.608 [ESP   ] I (695427) wifi:state: run -> init (0x0)
+19:22:30.658 [ESP   ] I (695437) wifi:pm stop, total sleep time: 683370546 us / 689256697 us
+19:22:30.659 [ESP   ] I (695437) wifi:new:<6,0>, old:<6,0>, ap:<255,255>, sta:<6,0>, prof:1, snd_ch_cfg:0x0
+19:22:30.660 [ESP   ] W (695437) APP: Wi-Fi disconnected
+19:22:30.724 [ESP   ] I (695447) wifi:flush txq
+19:22:30.725 [ESP   ] I (695447) wifi:stop sw txq
+19:22:30.725 [ESP   ] I (695447) wifi:lmac stop hw txq
+19:22:30.725 [ESP   ] ets Jul 29 2019 12:21:46
+19:22:30.725 [ESP   ] rst:0xc (SW_CPU_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)
+19:22:30.725 [ESP   ] configsip: 0, SPIWP:0xee
+19:22:30.725 [ESP   ] clk_drv:0x00,q_drv:0x00,d_drv:0x00,cs0_drv:0x00,hd_drv:0x00,wp_drv:0x00
+19:22:30.726 [ESP   ] mode:DIO, clock div:2
+19:22:30.726 [ESP   ] load:0x3fff0030,len:6280
+19:22:30.726 [ESP   ] load:0x40078000,len:15864
+19:22:30.740 [ESP   ] load:0x40080400,len:3920
+19:22:30.740 [ESP   ] entry 0x4008063c
+19:22:30.740 [ESP   ] I (48769) boot: ESP-IDF 5.5.3 2nd stage bootloader
+19:22:30.741 [ESP   ] I (48769) boot: compile time Dec 25 2026 17:15:22
+19:22:30.742 [ESP   ] I (48770) boot: Multicore bootloader
+19:22:30.742 [ESP   ] I (48771) boot: chip revision: v3.0
+19:22:30.742 [ESP   ] I (48773) boot.esp32: SPI Speed      : 40MHz
+19:22:30.742 [ESP   ] I (48777) boot.esp32: SPI Mode       : DIO
+19:22:30.743 [ESP   ] I (48781) boot.esp32: SPI Flash Size : 4MB
+19:22:30.748 [ESP   ] I (48785) boot: Enabling RNG early entropy source...
+19:22:30.748 [ESP   ] I (48790) boot: Partition Table:
+19:22:30.748 [ESP   ] I (48793) boot: ## Label            Usage          Type ST Offset   Length
+19:22:30.758 [ESP   ] I (48799) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+19:22:30.759 [ESP   ] I (48806) boot:  1 phy_init         RF data          01 01 0000f000 00001000
+19:22:30.759 [ESP   ] I (48813) boot:  2 factory          factory app      00 00 00010000 00200000
+19:22:30.778 [ESP   ] I (48819) boot:  3 storage          Unknown data     01 82 00210000 00100000
+19:22:30.778 [ESP   ] I (48827) boot: End of partition table
+19:22:30.779 [ESP   ] I (48830) esp_image: segment 0: paddr=00010020 vaddr=3f400020 size=36174h (221556) map
+19:22:31.062 [ESP   ] I (49114) esp_image: segment 1: paddr=0004619c vaddr=3ffbdb60 size=05e88h ( 24200) load
+19:22:31.093 [ESP   ] I (49150) esp_image: segment 2: paddr=0004c02c vaddr=40080000 size=03fech ( 16364) load
+19:22:31.126 [ESP   ] I (49175) esp_image: segment 3: paddr=00050020 vaddr=400d0020 size=ce4e8h (845032) map
+19:22:32.197 [ESP   ] I (50229) esp_image: segment 4: paddr=0011e510 vaddr=40083fec size=13d08h ( 81160) load
+19:22:32.293 [ESP   ] I (50348) esp_image: segment 5: paddr=00132220 vaddr=50000000 size=00020h (    32) load
+19:22:32.325 [ESP   ] I (50389) boot: Loaded app from partition at offset 0x10000
+19:22:32.349 [ESP   ] I (50390) boot: Disabling RNG early entropy source...
+19:22:32.349 [ESP   ] I (50402) cpu_start: Multicore app
+19:22:32.349 [ESP   ] I (25203) cpu_start: GPIO 3 and 1 are used as console UART I/O pins
+19:22:32.349 [ESP   ] I (25204) cpu_start: Pro cpu start user code
+19:22:32.364 [ESP   ] I (25204) cpu_start: cpu freq: 160000000 Hz
+19:22:32.364 [ESP   ] I (25206) app_init: Application information:
+19:22:32.364 [ESP   ] I (25210) app_init: Project name:     proofbase_iot_client
+19:22:32.381 [ESP   ] I (25215) app_init: App version:      c433acf
+19:22:32.381 [ESP   ] I (25219) app_init: Compile time:     Dec 25 2026 17:19:45
+19:22:32.381 [ESP   ] I (25224) app_init: ELF file SHA256:  935ab6b36...
+19:22:32.381 [ESP   ] I (25229) app_init: ESP-IDF:          5.5.3
+19:22:32.397 [ESP   ] I (25232) efuse_init: Min chip rev:     v0.0
+19:22:32.398 [ESP   ] I (25236) efuse_init: Max chip rev:     v3.99
+19:22:32.398 [ESP   ] I (25241) efuse_init: Chip rev:         v3.0
+19:22:32.398 [ESP   ] I (25246) heap_init: Initializing. RAM available for dynamic allocation:
+19:22:32.413 [ESP   ] I (25251) heap_init: At 3FFAFF10 len 000000F0 (0 KiB): DRAM
+19:22:32.414 [ESP   ] I (25256) heap_init: At 3FFB6388 len 00001C78 (7 KiB): DRAM
+19:22:32.414 [ESP   ] I (25262) heap_init: At 3FFB9A20 len 00004108 (16 KiB): DRAM
+19:22:32.436 [ESP   ] I (25267) heap_init: At 3FFC92C8 len 00016D38 (91 KiB): DRAM
+19:22:32.437 [ESP   ] I (25272) heap_init: At 3FFE0440 len 00003AE0 (14 KiB): D/IRAM
+19:22:32.437 [ESP   ] I (25278) heap_init: At 3FFE4350 len 0001BCB0 (111 KiB): D/IRAM
+19:22:32.451 [ESP   ] I (25284) heap_init: At 40097CF4 len 0000830C (32 KiB): IRAM
+19:22:32.452 [ESP   ] I (25291) spi_flash: detected chip: gd
+19:22:32.452 [ESP   ] I (25293) spi_flash: flash io: dio
+19:22:32.453 [ESP   ] I (25297) coexist: coex firmware version: 093e3d2
+19:22:32.495 [ESP   ] I (25302) main_task: Started on CPU0
+19:22:32.496 [ESP   ] I (25312) main_task: Calling app_main()
+19:22:32.496 [ESP   ] I (25312) MAIN: ProofBase IoT Client (ESP-IDF + FreeRTOS) starting...
+19:22:33.556 [ESP   ] I (25662) APP: Offline queue ready (0 items)
+19:22:33.556 [ESP   ] I (25782) wifi:wifi driver task: 3ffcef80, prio:23, stack:6656, core=0
+19:22:33.623 [ESP   ] I (25822) wifi:wifi firmware version: 4df78f2
+19:22:33.624 [ESP   ] I (25822) wifi:wifi certification version: v7.0
+19:22:33.624 [ESP   ] I (25822) wifi:config NVS flash: enabled
+19:22:33.624 [ESP   ] I (25822) wifi:config nano formatting: disabled
+19:22:33.624 [ESP   ] I (25832) wifi:Init data frame dynamic rx buffer num: 32
+19:22:33.625 [ESP   ] I (25832) wifi:Init static rx mgmt buffer num: 5
+19:22:33.625 [ESP   ] I (25832) wifi:Init management short buffer num: 32
+19:22:33.625 [ESP   ] I (25842) wifi:Init dynamic tx buffer num: 32
+19:22:33.632 [ESP   ] I (25842) wifi:Init static rx buffer size: 1600
+19:22:33.633 [ESP   ] I (25852) wifi:Init static rx buffer num: 10
+19:22:33.633 [ESP   ] I (25852) wifi:Init dynamic rx buffer num: 32
+19:22:33.633 [ESP   ] I (25862) wifi_init: rx ba win: 6
+19:22:33.633 [ESP   ] I (25862) wifi_init: accept mbox: 6
+19:22:33.650 [ESP   ] I (25862) wifi_init: tcpip mbox: 32
+19:22:33.650 [ESP   ] I (25862) wifi_init: udp mbox: 6
+19:22:33.650 [ESP   ] I (25872) wifi_init: tcp mbox: 6
+19:22:33.650 [ESP   ] I (25872) wifi_init: tcp tx win: 5760
+19:22:33.650 [ESP   ] I (25872) wifi_init: tcp rx win: 5760
+19:22:33.691 [ESP   ] I (25882) wifi_init: tcp mss: 1440
+19:22:33.692 [ESP   ] I (25882) phy_init: phy_version 4863,a3a4459,Oct 28 2025,14:30:06
+19:22:33.830 [ESP   ] I (26052) wifi:mode : sta (24:0a:c4:00:01:10)
+19:22:33.847 [ESP   ] I (26052) wifi:enable tsf
+19:22:33.847 [ESP   ] I (26052) APP: BLE disabled (Wokwi-safe mode). On hardware: set ble 1 && reboot
+19:22:33.898 [ESP   ] I (26062) SMP: T=34.21 (raw 34.21, sd 0.00) C | I=1.026 (sd 0.000) A | P=12.32 W E=0.0 J | dT/dt=0.00 C/m Tp=34.21 C | NORMAL
+19:22:33.899 [ESP   ] I (26072) APP: Connecting Wi-Fi SSID='Wokwi-GUEST'...
+19:22:33.899 [ESP   ] I (26082) wifi:new:<6,0>, old:<1,0>, ap:<255,255>, sta:<6,0>, prof:1, snd_ch_cfg:0x0
+19:22:33.972 [ESP   ] I (26082) wifi:state: init -> auth (0xb0)
+19:22:34.055 [ESP   ] I (26122) wifi:state: auth -> assoc (0x0)
+19:22:34.055 [ESP   ] I (26132) wifi:state: assoc -> run (0x10)
+19:22:34.055 [ESP   ] I (26142) wifi:connected with Wokwi-GUEST, aid = 1, channel 6, BW20, bssid = 42:13:37:55:aa:01
+19:22:34.056 [ESP   ] I (26142) wifi:security: Open Auth, phy: bg, rssi: -97
+19:22:34.133 [ESP   ] I (26162) wifi:pm start, type: 1
+19:22:34.133 [ESP   ] I (26162) wifi:dp: 1, bi: 102400, li: 3, scale listen interval from 307200 us to 307200 us
+19:22:34.133 [ESP   ] === ProofBase IoT CLI (ESP-IDF) ===
+19:22:34.235 [ESP   ] status                - стан системи, NVS, Wi-Fi, тесту та черги
+19:22:34.236 [ESP   ] set <key> <value>     - змінити параметр (NVS):
+19:22:34.236 [ESP   ] ssid wpass url tls_insec email pass dev proto smp_ms upl_ms
+19:22:34.237 [ESP   ] v_nom t_off i_off i_scale ema_a hyst_t hyst_i pred_s sim ble q_max
+19:22:34.237 [ESP   ] test_cycles test_int_ms use_local_lim t_min t_max i_min i_max
+19:22:34.238 [ESP   ] test start|stop|status- сценарій повторюваного тесту (<=24 V DC)
+19:22:34.319 [ESP   ] sign                  - підписати вимірювання (аналог кнопки GPIO32)
+19:22:34.319 [ESP   ] login                 - отримати JWT
+19:22:34.321 [ESP   ] limits                - завантажити допуски протоколу
+19:22:34.321 [ESP   ] I (26232) wifi:dp: 2, bi: 102400, li: 4, scale listen interval from 307200 us to 409600 us
+19:22:34.395 [ESP   ] I (26242) wifi:AP's beacon interval = 102400 us, DTIM period = 2
+19:22:34.395 [ESP   ] qr <QR_CODE>          - пошук виробу та його протоколів
+19:22:34.396 [ESP   ] send                  - негайно надіслати поточне вимірювання
+19:22:34.396 [ESP   ] flush                 - вивантажити офлайн-чергу
+19:22:34.397 [ESP   ] qclear                - очистити офлайн-чергу
+19:22:34.465 [ESP   ] reset_energy          - скинути фільтри й лічильник енергії
+19:22:34.465 [ESP   ] factory               - скинути NVS до типових
+19:22:34.466 [ESP   ] reboot                - перезавантажити ESP32
+19:22:34.466 [ESP   ] I (26292) main_task: Returned from app_main()
+19:22:34.673 [ESP   ] I (26432) QUEUE: Saved offline (1 / 100)
+19:22:35.273 [ESP   ] I (27062) SMP: T=34.21 (raw 34.21, sd 0.00) C | I=1.026 (sd 0.000) A | P=12.32 W E=12.3 J | dT/dt=0.00 C/m Tp=34.21 C | NORMAL
+19:22:35.453 [ESP   ] I (27232) esp_netif_handlers: sta ip: 10.13.37.2, mask: 255.255.255.0, gw: 10.13.37.1
+19:22:35.454 [ESP   ] I (27232) APP: Wi-Fi connected with IP
+19:22:35.459 [ESP   ] I (27232) API: SNTP UTC sync started
+19:22:35.606 [ESP   ] I (27382) API: JWT token acquired
+19:22:35.612 [CMD >>] status
+19:22:35.699 [ESP   ] --- ProofBase IoT Client (ESP-IDF) ---
+19:22:35.699 [ESP   ] device_id:   ESP32-BENCH-01
+19:22:35.700 [ESP   ] wifi:        ssid='Wokwi-GUEST' connected=YES
+19:22:35.700 [ESP   ] api_url:     http://host.wokwi.internal:8000 (tls_insec=1)
+19:22:35.737 [ESP   ] auth:        email='ulya@proofbase.ua' pass=(set) token=OK
+19:22:35.737 [ESP   ] ntp_utc:     2026-12-25T17:07:11Z
+19:22:35.737 [ESP   ] I (27472) API: Protocol #3 status=draft T=[set..set] C I=[set..set] A
+19:22:35.767 [ESP   ] protocol_id: 3 (loaded=1, status=draft)
+19:22:35.768 [ESP   ] limits:      T=[15.0..65.0] C, I=[0.10..2.00] A (use_local=0)
+19:22:35.769 [ESP   ] intervals:   sample=1000 ms, upload=60000 ms
+19:22:35.769 [ESP   ] calibration: v_nom=12.00 V, t_off=0.00 C, i_off=0.000 A, i_scale=1.000
+19:22:35.770 [ESP   ] math:        ema_a=0.35, hyst_t=1.00 C, hyst_i=0.050 A, pred_s=60 s
+19:22:35.770 [ESP   ] test:        state=IDLE cycle=0/0 pass=0 fail=0 (target=4, int=2000 ms)
+19:22:35.770 [ESP   ] last_meas:   id=-1 signed=0 | queue=1/100 | sim=0 | ble=0
+19:22:35.789 [ESP   ] --------------------------------------
+19:22:35.816 [PASS  ] T13_nvs_reboot (5.7s)
+19:22:35.816 [CLEAN ] Повертаємо стандартні налаштування ESP32...
+19:22:35.816 [CMD >>] set url http://host.wokwi.internal:8000
+19:22:36.011 [ESP   ] I (27672) APP: Saved to NVS: url
+19:22:36.172 [CMD >>] set email ulya@proofbase.ua
+19:22:36.433 [ESP   ] I (27892) APP: Saved to NVS: email
+19:22:36.626 [CMD >>] set pass ***
+19:22:36.683 [ESP   ] I (27912) QUEUE: Flushed item -> id=41 in_limits=1 signed=0 (left=0)
+19:22:36.813 [ESP   ] I (28072) SMP: T=34.21 (raw 34.21, sd 0.00) C | I=1.026 (sd 0.000) A | P=12.32 W E=24.8 J | dT/dt=0.00 C/m Tp=34.21 C | NORMAL
+19:22:36.908 [ESP   ] I (28142) APP: Saved to NVS: pass
+19:22:37.028 [ESP   ] I (28282) API: JWT token acquired
+19:22:37.082 [CMD >>] set proto 3
+19:22:37.156 [ESP   ] I (28422) API: JWT token acquired
+19:22:37.226 [ESP   ] I (28452) APP: Saved to NVS: proto
+19:22:37.342 [ESP   ] I (28602) API: JWT token acquired
+19:22:37.385 [CMD >>] set use_local_lim 0
+19:22:37.440 [ESP   ] I (28682) API: Protocol #3 status=draft T=[set..set] C I=[set..set] A
+19:22:37.506 [ESP   ] I (28752) APP: Saved to NVS: use_local_lim
+19:22:37.690 [CMD >>] set sim 0
+19:22:37.788 [ESP   ] I (29042) APP: Saved to NVS: sim
+19:22:37.821 [ESP   ] I (29082) SMP: T=34.21 (raw 34.21, sd 0.00) C | I=1.026 (sd 0.000) A | P=12.32 W E=0.0 J | dT/dt=0.00 C/m Tp=34.21 C | NORMAL
+19:22:37.942 [CMD >>] set smp_ms 2000
+19:22:38.035 [ESP   ] I (29292) APP: Saved to NVS: smp_ms
+19:22:38.194 [CMD >>] set upl_ms 10000
+19:22:38.317 [ESP   ] I (29542) APP: Saved to NVS: upl_ms
+19:22:38.507 [CMD >>] set test_cycles 5
+19:22:38.611 [ESP   ] I (29842) APP: Saved to NVS: test_cycles
+19:22:38.810 [CMD >>] set test_int_ms 4000
+19:22:38.919 [ESP   ] I (30152) APP: Saved to NVS: test_int_ms
+19:22:39.114 [CMD >>] qclear
+19:22:39.415 [REPORT] ================ ПІДСУМОК ================
+19:22:39.415 [REPORT]   PASS  T01_boot_status_ntp     0.2s
+19:22:39.415 [REPORT]   PASS  T02_deactivated_403     2.1s
+19:22:39.416 [REPORT]   PASS  T03_login_and_limits    5.5s
+19:22:39.416 [REPORT]   PASS  T04_math_and_energy     3.7s
+19:22:39.416 [REPORT]   PASS  T05_qr_lookup           0.2s
+19:22:39.416 [REPORT]   PASS  T06_live_upload         1.0s
+19:22:39.416 [REPORT]   PASS  T07_sign_br3            2.4s
+19:22:39.416 [REPORT]   PASS  T08_alarm_recovery      8.6s
+19:22:39.416 [REPORT]   PASS  T09_auto_sim            5.5s
+19:22:39.417 [REPORT]   PASS  T10_safety_and_test     8.1s
+19:22:39.417 [REPORT]   PASS  T11_locked_409          4.4s
+19:22:39.417 [REPORT]   PASS  T12_offline_queue       4.2s
+19:22:39.417 [REPORT]   PASS  T13_nvs_reboot          5.7s
+19:22:39.417 [REPORT] ВСЬОГО: 13 PASS | 0 FAIL | 0 SKIP
+19:22:39.417 [REPORT] Повний лог збережено: D:\KHURE\ARC\IoT-project\iot-client\tests\wokwi_live_20261225_192143.log
